@@ -1,0 +1,25 @@
+// Build and test configuration. The UI lives in src/ui and builds to dist/, which the
+// local server serves; tests run from the repository root.
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export default defineConfig({
+  root: path.join(repo, 'src/ui'),
+  base: './',
+  plugins: [svelte()],
+  build: {
+    outDir: path.join(repo, 'dist'),
+    emptyOutDir: true,
+  },
+  test: {
+    root: repo,
+    include: ['tests/**/*.test.js'],
+    setupFiles: [path.join(repo, 'tests/setup.js')],
+    testTimeout: 20_000,
+  },
+});

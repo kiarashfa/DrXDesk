@@ -1,2 +1,13 @@
-# Internal planning notes, specs and design samples. Never committed, never pushed.
+# Local-only files, never committed
 .internal/
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Runtime state: local config, drafts, uploads, backups, job state
+data/
+
+# Logs
+*.log
