@@ -11,7 +11,8 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export default defineConfig({
   root: path.join(repo, 'src/ui'),
   base: './',
-  plugins: [svelte()],
+  // All Svelte options live here; there is no separate svelte.config.js.
+  plugins: [svelte({ configFile: false })],
   build: {
     outDir: path.join(repo, 'dist'),
     emptyOutDir: true,
