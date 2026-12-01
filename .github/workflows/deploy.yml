@@ -1,9 +1,7 @@
-name: Deploy the demo to GitHub Pages
+# Builds the online demo (the interface answered in the browser by a stand-in for the local
+# server, on the data snapshot in src/ui/demo/) and publishes it via GitHub Pages (Actions source).
 
-# Builds the online demo (the interface answered in the browser by a stand-in for the
-# local server, on the data snapshot in src/ui/demo/) and publishes it via GitHub Pages
-# (Actions source). The interface uses the shared modules of Dr. X Rates (criteria,
-# totals, slugs), so that repository is checked out beside this one, as it sits locally.
+name: Deploy to GitHub Pages
 
 on:
   push:
@@ -12,59 +10,55 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# One deployment at a time. A running deploy finishes, so Pages is never left half-published.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: DrXDesk
 
-      - name: Checkout the shared modules of Dr. X Rates
-        uses: actions/checkout@v4
+      # The interface uses the shared modules of Dr. X Rates (criteria, totals, slugs), so that
+      # repository is checked out beside this one, as it sits locally.
+      - uses: actions/checkout@v7
         with:
           repository: kiarashfa/DrXRates
           path: DrXRates
           sparse-checkout: shared
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: DrXDesk/package-lock.json
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Install dependencies
+      - run: npm ci
         working-directory: DrXDesk
-        run: npm ci
 
       - name: Build the demo
-        working-directory: DrXDesk
         run: npm run build:demo
+        working-directory: DrXDesk
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: DrXDesk/dist-demo
+          include-hidden-files: true
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - id: deployment
+        uses: actions/deploy-pages@v5
