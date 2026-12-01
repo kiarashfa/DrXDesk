@@ -1,4 +1,4 @@
-# Local-only files, never committed
+# Local-only files
 .internal/
 
 # Dependencies and build output
