@@ -44,7 +44,26 @@ describe('dash rule', () => {
     expect(rules(`${LOCAL_DIR}/x`, { file: 'LICENSE' })).toEqual(['local folder name']);
     const terms = parseLocalTerms('SomeName');
     expect(rules('SomeName', { file: 'LICENSE', localTerms: terms })).toEqual([]);
-    expect(rules('SomeName', { file: 'README.md', localTerms: terms })).toEqual(['local term']);
+    expect(rules('SomeName', { file: 'docs/README.md', localTerms: terms })).toEqual([
+      'local term',
+    ]);
+  });
+
+  it('the README may name the owner (its copyright line) but keeps every other rule', () => {
+    const terms = parseLocalTerms('SomeName');
+    expect(rules('SomeName', { file: 'README.md', localTerms: terms })).toEqual([]);
+    expect(rules(DASH, { file: 'README.md' })).toEqual(['em-dash']);
+    expect(rules('planning', { file: 'README.md' })).toEqual(['internal wording']);
+  });
+
+  it('the demo data skips only the wording rule (film titles such as The Conversation)', () => {
+    const data = 'src/ui/demo/snapshot.json';
+    expect(rules('The Conversation', { file: data })).toEqual([]);
+    expect(rules(DASH, { file: data })).toEqual(['em-dash']);
+    expect(rules(`${LOCAL_DIR}/x`, { file: data })).toEqual(['local folder name']);
+    expect(rules('SomeName', { file: data, localTerms: parseLocalTerms('SomeName') })).toEqual([
+      'local term',
+    ]);
   });
 });
 

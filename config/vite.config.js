@@ -3,6 +3,9 @@
 //
 // "$rates" points at the ratings repo's shared modules (criteria, totals, score
 // formatting, slugs), so the browser uses exactly the site's code instead of a copy.
+//
+// Mode "demo" (npm run build:demo) builds the online demo into dist-demo/: the same
+// interface, answered in the browser by src/ui/demo/server.js instead of the server.
 
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,7 +29,7 @@ function ratesRepo() {
 }
 const ratesShared = path.join(ratesRepo(), 'shared');
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: path.join(repo, 'src/ui'),
   base: './',
   // All Svelte options live here; there is no separate svelte.config.js.
@@ -34,10 +37,12 @@ export default defineConfig({
   resolve: { alias: { $rates: ratesShared } },
   server: { fs: { allow: [repo, ratesShared] } },
   build: {
-    outDir: path.join(repo, 'dist'),
+    outDir: path.join(repo, mode === 'demo' ? 'dist-demo' : 'dist'),
     emptyOutDir: true,
     // Every asset stays a file: the server's Content Security Policy allows no data: fonts.
     assetsInlineLimit: 0,
+    // The demo carries its data snapshot in one chunk.
+    chunkSizeWarningLimit: mode === 'demo' ? 1000 : 500,
   },
   test: {
     root: repo,
@@ -45,4 +50,4 @@ export default defineConfig({
     setupFiles: [path.join(repo, 'tests/setup.js')],
     testTimeout: 20_000,
   },
-});
+}));

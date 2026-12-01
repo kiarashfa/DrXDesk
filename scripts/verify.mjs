@@ -65,11 +65,21 @@ const steps = [
     vitest(files.map((f) => `tests/${f}.test.js`)),
   ]),
 ];
+steps.push([
+  '-',
+  'App icons match their config',
+  [path.join(DESK_ROOT, 'scripts', 'brand', 'icons.mjs'), '--check'],
+]);
 if (!quick) {
   steps.push(['-', 'Build the interface', [VITE, 'build', '--config', 'config/vite.config.js']]);
   steps.push([
+    '-',
+    'Build the online demo',
+    [VITE, 'build', '--config', 'config/vite.config.js', '--mode', 'demo'],
+  ]);
+  steps.push([
     '8.9',
-    'Browser tests (scoring, frames, release, accessibility)',
+    'Browser tests (scoring, frames, release, accessibility, demo)',
     [PLAYWRIGHT, 'test', '--config', 'config/playwright.config.js'],
   ]);
 }

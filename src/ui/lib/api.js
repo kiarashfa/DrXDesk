@@ -1,4 +1,7 @@
 // Calls to the local server. Same origin only; the auth cookie travels automatically.
+//
+// The online demo is a build in mode "demo": there every call is answered in the browser
+// by the stand-in in ../demo/server.js, loaded on first use. Other builds leave it out.
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -7,7 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+export const DEMO = import.meta.env.MODE === 'demo';
+let demo = null;
+const demoServer = async () => (demo ??= await import('../demo/server.js'));
+
 async function call(method, url, body) {
+  if (DEMO) return (await demoServer()).call(method, url, body);
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
@@ -53,12 +61,19 @@ export const saveGroups = (id, g) => call('POST', `/api/frames/${id}/groups`, g)
 export const removeUpload = (id, file) => call('POST', `/api/frames/${id}/remove`, { file });
 export const stopEncode = () => call('POST', '/api/frames/stop', {});
 export const previewUrl = (id, file, large = false) =>
-  `/api/frames/${id}/preview/${file}${large ? '?size=large' : ''}`;
+  DEMO
+    ? (demo?.previewUrl(id, file) ?? '')
+    : `/api/frames/${id}/preview/${file}${large ? '?size=large' : ''}`;
 export const publishedUrl = (id, frame, large = false) =>
-  `/api/frames/${id}/published/${String(frame).padStart(3, '0')}${large ? '' : '-640'}.avif`;
+  DEMO
+    ? (demo?.publishedUrl(id, frame, large) ?? '')
+    : `/api/frames/${id}/published/${String(frame).padStart(3, '0')}${large ? '' : '-640'}.avif`;
+/** Demo only: forget everything the visitor did. */
+export const resetDemo = async () => DEMO && (await demoServer()).resetDemo();
 
 /** Upload one image file for a film. Resolves with the stored entry ({ file, duplicate }). */
 export async function uploadFile(id, file) {
+  if (DEMO) return (await demoServer()).upload(id, file);
   const res = await fetch(`/api/uploads/${id}`, {
     method: 'POST',
     credentials: 'same-origin',
@@ -80,6 +95,7 @@ export async function uploadFile(id, file) {
  * update (with progress, for jobs that report it).
  */
 export async function runAction(name, args = {}, onLog = () => {}, onState = () => {}) {
+  if (DEMO) return (await demoServer()).runAction(name, args, onLog, onState);
   const { job } = await startAction(name, args);
   return new Promise((resolve, reject) => {
     const es = new EventSource(`/api/jobs/${job.id}/events`);

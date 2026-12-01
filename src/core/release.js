@@ -30,22 +30,10 @@ import { DESK_ROOT } from './config.js';
 import { sharedModules } from './rates.js';
 import { publishFrames, PublishError } from '../pipeline/publish.js';
 import { fullName } from '../pipeline/settings.js';
+import { FINISHED, OVERRIDE_PHRASE, STEPS } from './release-steps.js';
 
-export const STEPS = Object.freeze([
-  { id: 'pre', repo: 'both', label: 'Preflight' },
-  { id: 'pub', repo: 'media', label: 'Publish frames', frames: true },
-  { id: 'mc', repo: 'media', label: 'Commit DrXMedia', button: true, frames: true },
-  { id: 'mp', repo: 'media', label: 'Push DrXMedia', button: true, frames: true },
-  { id: 'live', repo: 'media', label: 'Live check', frames: true },
-  { id: 'data', repo: 'rates', label: 'Build data' },
-  { id: 'churn', repo: 'rates', label: 'Churn check' },
-  { id: 'build', repo: 'rates', label: 'Full site build', optional: true },
-  { id: 'rc', repo: 'rates', label: 'Commit DrXRates', button: true },
-  { id: 'rp', repo: 'rates', label: 'Push DrXRates', button: true },
-  { id: 'deploy', repo: 'rates', label: 'Deploy' },
-]);
+export { STEPS, OVERRIDE_PHRASE };
 const BY_ID = new Map(STEPS.map((s) => [s.id, s]));
-const FINISHED = new Set(['done', 'skip', 'rehearsed']);
 
 /** Files the ratings repo may change in a release. */
 export const RATES_FILES = Object.freeze([
@@ -58,7 +46,6 @@ const MEDIA_FILES = Object.freeze(['stills.json', 'stills-ledger.jsonl', 'index.
 const mediaAllowed = (ids) => [...ids.map((id) => `stills/${id}/`), ...MEDIA_FILES];
 const covered = (p, allowed) => allowed.some((a) => (a.endsWith('/') ? p.startsWith(a) : p === a));
 
-export const OVERRIDE_PHRASE = 'push anyway';
 export const DEFAULT_TIMINGS = Object.freeze({
   liveInterval: 10_000,
   liveTimeout: 10 * 60_000,

@@ -6,7 +6,8 @@
   import NewFilm from './views/NewFilm.svelte';
   import Drafts from './views/Drafts.svelte';
   import Release from './views/Release.svelte';
-  import { getHealth } from './lib/api.js';
+  import DemoBar from './demo/DemoBar.svelte';
+  import { DEMO, getHealth } from './lib/api.js';
 
   // Routes live in the hash: #/, #/new, #/new?draft=<id>, #/drafts, #/release.
   const ROUTES = ['new', 'drafts', 'release'];
@@ -65,7 +66,9 @@
       {/if}
     {/key}
   </main>
+  <footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
   <Toast />
+  {#if DEMO}<DemoBar />{/if}
 {/if}
 
 <style>
@@ -74,9 +77,19 @@
     margin: 0 auto;
     padding: 1.6rem 1.6rem 4rem;
   }
+  footer {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 1.6rem 2rem;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+  }
   @media (max-width: 760px) {
     main {
       padding: 1rem;
+    }
+    footer {
+      padding: 0 1rem 1.5rem;
     }
   }
 </style>

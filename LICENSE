@@ -178,16 +178,18 @@ numbered Sections is Version 1.0 of this License, unchanged.
 
 A1. Third-Party Material
 
-The software packages this project installs as dependencies are not part
-of this repository; they are listed in package.json. Section 6 applies to
-them: each is governed solely by its own license, it is not covered by this
-License, and this License does not apply to it.
+Third-Party Material used by this project is identified in the file
+THIRD_PARTY.md at the root of this repository. Section 6 applies to
+everything listed in that file: it is governed solely by its original
+license, it is not covered by this License, and this License does not apply
+to it.
 
 A2. Film Images
 
-The film still frames and other images of films that the Software
-processes or displays belong to their respective rights holders. They are
-excluded from this License, and this License grants no rights in them.
+The film still frames, posters, and other images of films that the
+Software processes or displays belong to their respective rights holders.
+They are excluded from this License, and this License grants no rights in
+them.
 
 A3. Related Repositories
 

@@ -55,6 +55,12 @@ const WORDING_EXEMPT = new Set(['src/core/hygiene.js', 'tests/hygiene.test.js'])
  */
 const LEGAL_TEXT = new Set(['LICENSE']);
 
+/** Data, not prose: film titles and names (for example "The Conversation") skip the wording rule. */
+const DATA_FILES = new Set(['src/ui/demo/snapshot.json']);
+
+/** The README ends with the copyright line naming the licensor, so owner terms may appear there. */
+const MAY_NAME_OWNER = new Set(['LICENSE', 'README.md']);
+
 /**
  * Normalize a repo-relative path the way Windows resolves it: forward slashes, and
  * trailing dots and spaces dropped from each segment ("name. " opens "name").
@@ -118,9 +124,10 @@ export function checkText(text, { file = '', localTerms = [] } = {}) {
   if (!legal) for (const { rule, re } of DASH_PATTERNS) scan(text, re, rule, found);
   if (!MAY_NAME_LOCAL_DIR.has(file)) scan(text, LOCAL_DIR_RE, 'local folder name', found);
   if (!WORDING_EXEMPT.has(file)) {
-    for (const re of WORDING) scan(text, re, 'internal wording', found);
+    if (!DATA_FILES.has(file)) for (const re of WORDING) scan(text, re, 'internal wording', found);
     for (const re of LOCAL_PATHS) scan(text, re, 'local absolute path', found);
-    if (!legal) for (const { re } of localTerms) scan(text, re, 'local term', found);
+    if (!MAY_NAME_OWNER.has(file))
+      for (const { re } of localTerms) scan(text, re, 'local term', found);
   }
   return found;
 }
