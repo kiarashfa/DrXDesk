@@ -295,6 +295,8 @@ const PUSH_COMMAND = 'git push origin refs/heads/main:refs/heads/main';
  * @param {ReturnType<import('./frames.js').createFrames>} deps.frames
  * @param {{ media: any, rates: any }} deps.git git seams of both repos
  * @param {() => Promise<Map<number, object>>} [deps.catalog]
+ * @param {{ list: () => Promise<object[]> }} [deps.drafts] the draft store, to point at
+ *   drafts that are saved but not applied yet
  * @param {typeof fetch} [deps.fetchImpl]
  * @param {(ms: number, signal?: AbortSignal) => Promise<void>} [deps.sleep]
  * @param {() => number} [deps.now]
@@ -307,6 +309,7 @@ export function createRelease({
   frames,
   git,
   catalog = async () => new Map(),
+  drafts = { list: async () => [] },
   fetchImpl = fetch,
   sleep = (ms, signal) =>
     new Promise((resolve) => {
@@ -341,23 +344,54 @@ export function createRelease({
     return diffRatings(head ? ratings.parseRatings(head) : [], ratings.parseRatings(work));
   }
 
+  const idsOf = (x) => (Array.isArray(x) ? x : [x]);
+  const rowOf = (rows, id) => rows.find((r) => !r.skip && idsOf(r.tmdbId).includes(id));
+  const waitingDrafts = async () =>
+    (await drafts.list().catch(() => [])).filter((d) => d.status !== 'applied');
+
+  /**
+   * Films with frames that have no row in the working ratings file: the site only
+   * shows frames of rated films. Each comes with its waiting draft, if there is one.
+   */
+  async function unrated(ids) {
+    const [rows, waiting] = await Promise.all([workingRows(), waitingDrafts()]);
+    return ids
+      .filter((id) => !rowOf(rows, id))
+      .map((id) => ({ id, draft: waiting.find((d) => idsOf(d.tmdbId).includes(id)) ?? null }));
+  }
+  const unratedMessage = ({ id, draft }, then) =>
+    draft
+      ? `${draft.title} (TMDB ${id}) is not in the ratings file yet: its draft is ${draft.status === 'ready' ? 'ready' : 'saved'} but not applied. Apply it in Drafts, then ${then}.`
+      : `TMDB ${id} is not rated, so the site cannot show its frames. Rate it first, then ${then}.`;
+
   /** What could go out now: ratings changes and films with dropped frames. */
   async function candidates() {
-    const [changes, pending, cat, rows] = await Promise.all([
+    const [changes, pending, cat, rows, waiting] = await Promise.all([
       ratingsChanges(),
       frames.pending(),
       catalog(),
       workingRows(),
+      waitingDrafts(),
     ]);
-    // Titles: the site catalog, else the ratings row (a new film is not in the catalog yet).
-    const row = (id) =>
-      rows.find((r) => (Array.isArray(r.tmdbId) ? r.tmdbId : [r.tmdbId]).includes(id));
+    // Titles: the site catalog, else the ratings row (a new film is not in the catalog
+    // yet), else its waiting draft.
+    const draftOf = (id) => waiting.find((d) => idsOf(d.tmdbId).includes(id));
     return {
       ratings: changes,
       frames: pending.map((p) => ({
         ...p,
-        title: cat.get(p.id)?.title ?? row(p.id)?.title ?? null,
-        year: cat.get(p.id)?.year ?? row(p.id)?.year ?? null,
+        title: cat.get(p.id)?.title ?? rowOf(rows, p.id)?.title ?? draftOf(p.id)?.title ?? null,
+        year: cat.get(p.id)?.year ?? rowOf(rows, p.id)?.year ?? draftOf(p.id)?.year ?? null,
+        rated: !!rowOf(rows, p.id),
+      })),
+      // Drafts not applied yet do not go out; the page says so.
+      unapplied: waiting.map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        status: d.status,
+        title: d.title,
+        year: d.year,
+        tmdbId: d.tmdbId,
       })),
     };
   }
@@ -372,6 +406,9 @@ export function createRelease({
       throw new ReleaseError('Some chosen films have no dropped frames');
     if (!pick.length && !c.ratings.length)
       throw new ReleaseError('Nothing to release: no ratings changes and no frames chosen.');
+    const missing = await unrated(pick.map((f) => f.id));
+    if (missing.length)
+      throw new ReleaseError(missing.map((m) => unratedMessage(m, 'start the release')).join(' '));
     const R = {
       id: newId(now()),
       status: 'open',
@@ -455,6 +492,8 @@ export function createRelease({
     await check('DrXRates', git.rates, (p) => RATES_FILES.includes(p), true);
     const bad = await ratingsProblem();
     if (bad) problems.push(bad);
+    for (const m of await unrated(R.frames.map((f) => f.id)))
+      problems.push(unratedMessage(m, 'run this step again'));
     if (problems.length) throw new ReleaseError('Preflight refused', { problems });
     return { state: 'done', detail: 'On main, clean except this release, not behind origin/main' };
   }
@@ -659,7 +698,29 @@ export function createRelease({
     return out.films;
   }
 
+  /**
+   * The ratings file may have changed since the release opened (a draft applied to
+   * fix a refusal): take its changes and titles again, and the default commit texts
+   * unless the owner edited them.
+   */
+  async function refreshRatings(R) {
+    const [changes, rows] = await Promise.all([ratingsChanges(), workingRows()]);
+    R.ratings.changes = changes;
+    for (const f of R.frames) {
+      const row = rowOf(rows, f.id);
+      if (row && !f.title) Object.assign(f, { title: row.title, year: row.year });
+    }
+    if (!R.messagesEdited) R.messages = defaultMessages(R);
+  }
+
   async function data(R, ctx) {
+    await refreshRatings(R);
+    const notRated = await unrated(R.frames.map((f) => f.id));
+    if (notRated.length) {
+      throw new ReleaseError('The site cannot show these frames yet', {
+        problems: notRated.map((m) => unratedMessage(m, 'run this step again')),
+      });
+    }
     ctx.log('Building the site data');
     let r = await script(ctx, 'scripts/build-data.mjs');
     if (r.code !== 0) throw new ReleaseError('Building the data failed; see the log');
@@ -922,6 +983,7 @@ export function createRelease({
           if (typeof details !== 'string' || details.length > 6000)
             throw new ReleaseError('Details are at most 6000 characters');
           R.messages[key] = { title: title.trim(), details, on: on !== false };
+          R.messagesEdited = true;
         }
       }),
     setOptions: ({ fullBuild }) =>

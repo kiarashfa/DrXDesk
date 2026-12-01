@@ -63,7 +63,7 @@
       view = await getRelease();
       error = '';
       if (view.candidates && !pick.size && !starting)
-        pick = new Set(view.candidates.frames.map((f) => f.id));
+        pick = new Set(view.candidates.frames.filter((f) => f.rated).map((f) => f.id));
       if (view.release) messages = $state.snapshot(view.release.messages);
     } catch (e) {
       error = e.message;
@@ -175,7 +175,7 @@
 
   {#if view && !R}
     {@const c = view.candidates}
-    {#if !c.ratings.length && !c.frames.length}
+    {#if !c.ratings.length && !c.frames.length && !c.unapplied?.length}
       <EmptyState
         title="Nothing to release"
         text="Applied drafts and dropped frames show up here, ready to go out in order."
@@ -183,6 +183,16 @@
     {:else}
       <div class="card out" data-testid="candidates">
         <h2>Going out</h2>
+        {#if c.unapplied?.length}
+          <div class="notice" data-testid="unapplied">
+            <b
+              >{c.unapplied.length} draft{c.unapplied.length > 1 ? 's are' : ' is'} not applied yet, so
+              {c.unapplied.length > 1 ? 'they do' : 'it does'} not go out:</b
+            >
+            {c.unapplied.map((d) => `${d.title} (${d.year}, ${d.status})`).join('; ')}.
+            <a href="#/drafts">Apply in Drafts</a>, then come back.
+          </div>
+        {/if}
         {#if c.ratings.length}
           <h3>Ratings file</h3>
           <ul class="films">
@@ -206,6 +216,7 @@
                   <input
                     type="checkbox"
                     checked={pick.has(f.id)}
+                    disabled={!f.rated}
                     onchange={(e) => {
                       const s = new Set(pick);
                       if (e.currentTarget.checked) s.add(f.id);
@@ -217,6 +228,9 @@
                   {#if f.year}<span class="muted">({f.year})</span>{/if}
                 </label>
                 <span class="chip">{f.files} frame{f.files > 1 ? 's' : ''}</span>
+                {#if !f.rated}<span class="chip warn"
+                    >not rated yet: the site shows frames of rated films only</span
+                  >{/if}
                 <span class="chip {f.encode.full === f.encode.total ? 'ok' : ''}"
                   >{f.encode.full === f.encode.total
                     ? 'encoded'
@@ -436,6 +450,13 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .notice {
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+    background: color-mix(in srgb, var(--warn) 8%, transparent);
+    font-size: 0.92rem;
   }
   .rehearsal {
     padding: 0.7rem 1rem;

@@ -216,6 +216,7 @@ function setup({
   hooks = {},
   timings = {},
   fake = baseFake,
+  drafts = [],
 } = {}) {
   const git = {
     rates: createGit({ cwd: rates, exec: fake.exec, env }),
@@ -260,6 +261,7 @@ function setup({
       now: () => clock,
       timings: { liveTimeout: 60_000, liveInterval: 10_000, ...timings },
       hooks,
+      drafts: { list: async () => drafts },
     });
   const logs = [];
   const ctx = {
@@ -563,6 +565,72 @@ describe.skipIf(!present)('release', () => {
     const r = await release.run(ctx, { step: 'rp' });
     expect(r).toMatchObject({ ok: false, step: 'deploy' });
     expect(r.error).toMatch(/"failure".*actions\/runs\/1/);
+  }, 60_000);
+});
+
+describe.skipIf(!present)('films that are not rated yet', () => {
+  const waiting = [
+    { id: 'd1', kind: 'add', status: 'ready', title: 'New One', year: 2024, tmdbId: 900 },
+  ];
+
+  it('will not start with frames of a film whose draft is not applied, and says so', async () => {
+    const { release } = setup({ drafts: waiting });
+    await drop(900, [1, 2]);
+    const c = await release.candidates();
+    expect(c.frames).toMatchObject([{ id: 900, title: 'New One', year: 2024, rated: false }]);
+    expect(c.unapplied).toMatchObject([{ title: 'New One', status: 'ready', tmdbId: 900 }]);
+    await expect(release.start({ frames: [900] })).rejects.toThrow(
+      'New One (TMDB 900) is not in the ratings file yet: its draft is ready but not applied. Apply it in Drafts, then start the release.',
+    );
+    expect(await release.current()).toBeNull();
+  });
+
+  it('a film that lost its row stops the data step with the reason; once rated, it goes on', async () => {
+    const { release, ctx } = setup({ drafts: waiting });
+    await drop(5, [3]);
+    await release.start({ frames: [5] });
+    await release.run(ctx);
+    await release.run(ctx, { step: 'mc' });
+    // Before the data step the row of film 5 disappears (say, an undo).
+    const file = path.join(rates, 'data', 'ratings.json');
+    const before = String(
+      spawnSync(process.execPath, [
+        '-e',
+        `process.stdout.write(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))`,
+      ]).stdout,
+    );
+    writeFileSync(
+      file,
+      ratingsLib.serializeRatings(ratingsLib.parseRatings(before).filter((r) => r.tmdbId !== 5)),
+    );
+    const r = await release.run(ctx, { step: 'mp' });
+    expect(r).toMatchObject({ ok: false, step: 'data' });
+    expect(r.problems).toEqual([
+      'TMDB 5 is not rated, so the site cannot show its frames. Rate it first, then run this step again.',
+    ]);
+    writeFileSync(file, before);
+    await release.run(ctx);
+    expect((await release.current()).steps.data.state).toBe('done');
+  }, 60_000);
+
+  it('takes ratings changes made after the release opened (a draft applied to fix it)', async () => {
+    const { release, ctx, fake } = setup({ drafts: waiting });
+    await drop(5, [3]);
+    await release.start({ frames: [5] });
+    expect((await release.current()).ratings.changes).toEqual([]);
+    await release.run(ctx);
+    await release.run(ctx, { step: 'mc' });
+    addRow({ title: 'New One', year: 2024, tmdbId: 900, scores: [5, 5, 5, 5, 5, 4, 4, 4, 4, 4] });
+    await release.run(ctx, { step: 'mp' });
+    const R = await release.current();
+    expect(R.steps.data.state).toBe('done');
+    expect(R.ratings.changes.map((c) => [c.kind, c.title])).toEqual([['add', 'New One']]);
+    expect(R.messages.rates.details).toBe(
+      ['- Add: New One (2024)', '- Frames: Five (1999)'].join('\n'),
+    );
+    await release.run(ctx, { step: 'rc' });
+    const commit = fake.writes().find((w) => w[0] === 'rates' && w[1] === 'commit');
+    expect(commit).toContain('data/ratings.json');
   }, 60_000);
 });
 

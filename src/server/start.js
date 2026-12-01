@@ -102,6 +102,7 @@ export async function startServer({
     frames,
     git,
     catalog,
+    drafts: store,
     ...releaseOptions,
   });
   const healthReport = createHealth({
