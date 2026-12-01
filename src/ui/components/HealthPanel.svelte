@@ -1,12 +1,63 @@
 <script>
-  /** @type {{ health: object | null, error: string }} */
-  let { health, error } = $props();
+  // Health: repositories, keys (with an on-demand check), OMDb coverage and its cache,
+  // the frame host's size, free disk space, the last apply with Undo, the release.
+  import { checkService, runAction } from '../lib/api.js';
+  import { say } from '../lib/toast.svelte.js';
+
+  /** @type {{ health: object | null, error: string, onrefresh?: () => void }} */
+  let { health, error, onrefresh = () => {} } = $props();
+
+  let checking = $state('');
+  let confirmUndo = $state(false);
+  let undoing = $state(false);
 
   const repoLine = (r) =>
     r.ok
       ? `${r.branch ?? 'no branch'} · ${r.changes ? `${r.changes} changed file${r.changes > 1 ? 's' : ''}` : 'clean'}` +
         (r.upstream ? ` · ${r.ahead} ahead, ${r.behind} behind ${r.upstream}` : ' · no upstream')
       : r.error;
+  const gb = (b) => `${(b / 1024 ** 3).toFixed(1)} GB`;
+  const mb = (b) => `${(b / 1e6).toFixed(0)} MB`;
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const date = (ms) =>
+    new Date(ms).toLocaleString(undefined, {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  async function check(service) {
+    checking = service;
+    try {
+      const r = await checkService(service);
+      say(r.message);
+      onrefresh();
+    } catch (e) {
+      say(e.message);
+    } finally {
+      checking = '';
+    }
+  }
+
+  async function undo() {
+    undoing = true;
+    try {
+      const job = await runAction('undo-apply');
+      const r = job.result;
+      say(
+        r?.ok
+          ? 'The ratings file is back as it was before the last apply'
+          : (r?.message ?? job.error),
+      );
+    } catch (e) {
+      say(e.message);
+    } finally {
+      undoing = false;
+      confirmUndo = false;
+      onrefresh();
+    }
+  }
 </script>
 
 <section class="panel" id="health-panel" aria-label="Health">
@@ -25,27 +76,103 @@
       {#each health.problems as p (p)}
         <li class="warn"><span><b>Setup</b><small>{p}</small></span></li>
       {/each}
-      <li class:warn={!health.keys.tmdb}>
-        <span
-          ><b>TMDB key</b><small
-            >{health.keys.tmdb ? 'present' : 'missing from DrXRates/.env'}</small
-          ></span
-        >
-      </li>
-      <li class:warn={!health.keys.omdb}>
-        <span
-          ><b>OMDb key</b><small
-            >{health.keys.omdb ? 'present' : 'missing from DrXRates/.env'}</small
-          ></span
-        >
-      </li>
+      {#each [['tmdb', 'TMDB key', ''], ['omdb', 'OMDb key', ' (uses 1 request)']] as [k, label, cost] (k)}
+        {@const c = health.checks?.[k]}
+        <li class:warn={!health.keys[k] || c?.ok === false}>
+          <span>
+            <b>{label}</b>
+            <small
+              >{health.keys[k] ? 'present' : 'missing from DrXRates/.env'}{c
+                ? ` · ${c.message} (${date(c.at)})`
+                : ''}</small
+            >
+            {#if health.keys[k]}
+              <button class="link" disabled={!!checking} onclick={() => check(k)}
+                >{checking === k ? 'Checking…' : `Check${cost}`}</button
+              >
+            {/if}
+          </span>
+        </li>
+      {/each}
+      {#if health.omdb?.coverage}
+        {@const cv = health.omdb.coverage}
+        <li class:warn={cv.limitHit}>
+          <span
+            ><b>OMDb coverage</b><small
+              >{cv.have?.toLocaleString()} of {cv.withImdbId?.toLocaleString()} films; rated {cv.ratedWithOmdb?.toLocaleString()}
+              of {cv.rated?.toLocaleString()}{cv.limitHit
+                ? ' · daily limit reached at the last build'
+                : ''}</small
+            ></span
+          >
+        </li>
+      {/if}
       <li class="warn">
         <span>
           <b>OMDb cache</b>
           <small
-            >DrXRates/data/cache/omdb exists only on this computer. Back it up: rebuilding it costs
-            about 21 days of the free quota.</small
+            >{health.omdb?.cache?.present
+              ? `${health.omdb.cache.files.toLocaleString()} answers, ${mb(health.omdb.cache.bytes)}. `
+              : 'Missing! '}DrXRates/data/cache/omdb exists only on this computer. Back it up:
+            rebuilding it costs about 21 days of the free quota.</small
           >
+        </span>
+      </li>
+      {#if health.meter}
+        <li class:warn={health.meter.warn || health.meter.packWarn}>
+          <span
+            ><b>Frame host size</b><small
+              >{mb(health.meter.stills)} published{health.meter.waiting
+                ? ` + ${mb(health.meter.waiting)} waiting`
+                : ''} = {pct(health.meter.share)} of 1 GB{health.meter.pack != null
+                ? ` · repository ${mb(health.meter.pack)} (${pct(health.meter.packShare)})`
+                : ''}</small
+            ></span
+          >
+        </li>
+      {/if}
+      {#each health.disk ?? [] as d (d.name)}
+        <li class:warn={d.low}>
+          <span
+            ><b>Disk ({d.name})</b><small
+              >{d.free == null ? 'unknown' : `${gb(d.free)} free of ${gb(d.total)}`}</small
+            ></span
+          >
+        </li>
+      {/each}
+      <li>
+        <span>
+          <b>Last apply</b>
+          <small
+            >{health.backups?.last
+              ? `${date(health.backups.last.at)} · ${health.backups.last.drafts.length} draft(s)${health.backups.last.undone ? ', undone' : ''} · ${health.backups.count} backup(s) kept`
+              : 'None yet'}</small
+          >
+          {#if health.backups?.last && !health.backups.last.undone}
+            {#if confirmUndo}
+              <span class="confirm">
+                <button class="link danger" disabled={undoing} onclick={undo}
+                  >{undoing ? 'Undoing…' : 'Yes, undo it'}</button
+                >
+                <button class="link" onclick={() => (confirmUndo = false)}>Keep it</button>
+              </span>
+            {:else}
+              <button class="link" onclick={() => (confirmUndo = true)}>Undo the last apply</button>
+            {/if}
+          {/if}
+        </span>
+      </li>
+      <li>
+        <span>
+          <b>Release</b>
+          <small
+            >{health.release
+              ? 'One release is open'
+              : health.lastRelease
+                ? `Last: ${health.lastRelease.status}, ${date(health.lastRelease.closedAt)}`
+                : 'None from this desk yet'}</small
+          >
+          {#if health.release}<a class="link" href="#/release">Open it</a>{/if}
         </span>
       </li>
       <li>
@@ -54,7 +181,7 @@
           <small
             >{health.gitWrite
               ? 'on: Commit and Push buttons work'
-              : 'off: rehearsal mode, commits and pushes are refused'}</small
+              : 'off: rehearsal mode, commits and pushes are shown, not run'}</small
           >
         </span>
       </li>
@@ -71,7 +198,9 @@
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
-    width: min(380px, calc(100vw - 2rem));
+    width: min(400px, calc(100vw - 2rem));
+    max-height: min(78vh, 760px);
+    overflow: auto;
     background: var(--bg-panel);
     border: 1px solid var(--border-strong);
     border-radius: 14px;
@@ -117,6 +246,24 @@
     color: var(--ink-muted);
     font-size: 0.82rem;
     margin-top: 0.1rem;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.82rem;
+    text-decoration: underline;
+    margin-top: 0.15rem;
+    margin-right: 0.6rem;
+  }
+  .link[disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .link.danger {
+    color: var(--bad);
   }
   .ver {
     margin: 0.8rem 0 0;

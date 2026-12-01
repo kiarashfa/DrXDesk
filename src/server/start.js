@@ -1,25 +1,25 @@
 // Starts the local server: loopback only, first free port from the configured one,
-// a fresh launch token, the job runner and the health report.
+// a fresh launch token, the job runner, the release and the health report.
 
 import http from 'node:http';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
 import { createGuard } from './security.js';
 import { createHandler } from './app.js';
 import { createActions } from './actions.js';
 import { createJobRunner } from '../core/jobs.js';
-import { createGit, WRITE_ENV } from '../core/git.js';
-import { checkRepos, DESK_ROOT } from '../core/config.js';
+import { createGit, realExec } from '../core/git.js';
+import { DESK_ROOT } from '../core/config.js';
 import { createDraftStore } from '../core/drafts.js';
 import { createSearch } from '../core/tmdb-search.js';
 import { createCatalog, createStillsIndex } from '../core/rates.js';
 import { createRatingsApi } from './ratings-api.js';
 import { createFrames } from '../core/frames.js';
 import { createFramesApi } from './frames-api.js';
+import { createRelease, createReleaseStore } from '../core/release.js';
+import { createReleaseApi } from './release-api.js';
+import { createHealth } from './health.js';
 
 export const BIND = '127.0.0.1';
-
-const VERSION = JSON.parse(readFileSync(path.join(DESK_ROOT, 'package.json'), 'utf8')).version;
 
 /** Listen on the first free port from `port` (up to `tries` ports). */
 export function listenFrom(server, port, tries = 20) {
@@ -42,42 +42,6 @@ export function listenFrom(server, port, tries = 20) {
   });
 }
 
-/** Repo and key status for the health panel. Never includes key values. */
-export function createHealth({ config, keys, runner }) {
-  return async () => {
-    const problems = checkRepos(config);
-    const repo = async (name, dir) => {
-      const out = { name, folder: path.basename(dir) };
-      try {
-        const st = await createGit({ cwd: dir }).status();
-        return {
-          ...out,
-          ok: true,
-          branch: st.branch,
-          upstream: st.upstream,
-          ahead: st.ahead,
-          behind: st.behind,
-          changes: st.entries.length,
-        };
-      } catch (e) {
-        return { ...out, ok: false, error: keys.redact(e.message) };
-      }
-    };
-    const [rates, media] = await Promise.all([
-      repo('DrXRates', config.ratesRepo),
-      repo('DrXMedia', config.mediaRepo),
-    ]);
-    return {
-      version: VERSION,
-      gitWrite: process.env[WRITE_ENV] === '1',
-      problems,
-      repos: [rates, media],
-      keys: keys.presence(),
-      job: runner.current(),
-    };
-  };
-}
-
 /**
  * @param {object} opts
  * @param {Awaited<ReturnType<import('../core/config.js').loadConfig>>} opts.config
@@ -87,6 +51,10 @@ export function createHealth({ config, keys, runner }) {
  * @param {object} [opts.actions] action registry (tests pass their own)
  * @param {() => Promise<object>} [opts.health]
  * @param {typeof fetch} [opts.fetchImpl] for TMDB search (tests pass a fake)
+ * @param {{ exec: Function, env: object }} [opts.gitStub] tests only: a fake git executor
+ *   and the environment its write gate reads
+ * @param {object} [opts.releaseOptions] tests only: fetchImpl, sleep, timings, hooks for
+ *   the release's live and deploy checks
  */
 export async function startServer({
   config,
@@ -97,7 +65,14 @@ export async function startServer({
   health,
   uploadLimits,
   fetchImpl,
+  gitStub,
+  releaseOptions = {},
 }) {
+  const gitFor = (cwd) =>
+    gitStub
+      ? createGit({ cwd, exec: gitStub.exec, env: gitStub.env, redact: keys.redact })
+      : createGit({ cwd, exec: realExec, redact: keys.redact });
+  const git = { media: gitFor(config.mediaRepo), rates: gitFor(config.ratesRepo) };
   const runner = await createJobRunner({
     dir: path.join(config.dataDir, 'jobs'),
     redact: keys.redact,
@@ -119,7 +94,30 @@ export async function startServer({
     mediaRepo: config.mediaRepo,
     encodedDir,
     cacheDir: path.join(config.dataDir, 'cache'),
-    git: createGit({ cwd: config.mediaRepo }),
+    git: git.media,
+  });
+  const release = createRelease({
+    config,
+    store: createReleaseStore({ dir: path.join(config.dataDir, 'jobs', 'releases') }),
+    frames,
+    git,
+    catalog,
+    ...releaseOptions,
+  });
+  const healthReport = createHealth({
+    config,
+    keys,
+    runner,
+    git,
+    frames,
+    release,
+    ...(releaseOptions.fetchImpl ? { fetchImpl: releaseOptions.fetchImpl } : {}),
+  });
+  const releaseApi = createReleaseApi({
+    release,
+    health: healthReport,
+    currentJob: () => runner.current(),
+    writesAllowed: () => git.rates.writesAllowed(),
   });
   const framesApi = createFramesApi({
     frames,
@@ -137,11 +135,11 @@ export async function startServer({
   handler = createHandler({
     guard,
     runner,
-    actions: actions ?? createActions(config, { store, stills }),
-    routes: [ratingsApi, framesApi],
+    actions: actions ?? createActions(config, { store, stills, release }),
+    routes: [ratingsApi, framesApi, releaseApi],
     distDir,
     uploadsDir,
-    health: health ?? createHealth({ config, keys, runner }),
+    health: health ?? healthReport.report,
     redact: keys.redact,
     uploadLimits,
   });
@@ -149,6 +147,7 @@ export async function startServer({
   return {
     server,
     runner,
+    release,
     port: bound,
     url,
     /** The one-time link that signs the browser in. */

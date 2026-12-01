@@ -272,7 +272,7 @@ describe('commit messages', () => {
   it.each([
     ['', /1 to/],
     ['   ', /1 to/],
-    ['x'.repeat(501), /1 to/],
+    ['x'.repeat(8001), /1 to/],
     [`Add film ${DASH} Title`, /em-dash/],
     // Assembled so this file itself passes the wording check.
     ['Update after plan' + 'ning', /internal wording/],

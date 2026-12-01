@@ -5,9 +5,17 @@
 import path from 'node:path';
 import { HttpError } from './http.js';
 import { ApplyError, applyDrafts, undoLastApply } from '../core/apply.js';
-import { DESK_ROOT } from '../core/config.js';
+import { runEncode, STEPS } from '../core/release.js';
 
-const ENCODE_CLI = path.join(DESK_ROOT, 'src', 'pipeline', 'encode-cli.js');
+const BUTTON_STEPS = new Set(STEPS.filter((s) => s.button).map((s) => s.id));
+
+function releaseArgs(args) {
+  const extra = Object.keys(args ?? {}).filter((k) => k !== 'step');
+  if (extra.length) throw new HttpError(400, `Unknown argument ${extra[0]}`);
+  if (args?.step !== undefined && !BUTTON_STEPS.has(args.step))
+    throw new HttpError(400, 'step must be one of the button steps');
+  return args?.step ? { step: args.step } : {};
+}
 
 const GIT_ENV = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_OPTIONAL_LOCKS: '0' };
 
@@ -52,10 +60,10 @@ function encodeArgs(args) {
 
 /**
  * @param {{ ratesRepo: string, mediaRepo: string, dataDir: string }} config
- * @param {{ store?: any, stills?: () => Promise<Map<number, number>> }} [deps]
+ * @param {{ store?: any, stills?: () => Promise<Map<number, number>>, release?: any }} [deps]
  */
 export function createActions(config, deps = {}) {
-  const { store, stills } = deps;
+  const { store, stills, release } = deps;
   // Apply and undo report expected refusals as a result, so the page can ask or explain.
   const refusal = (e) => {
     if (e instanceof ApplyError)
@@ -107,34 +115,23 @@ export function createActions(config, deps = {}) {
       label: 'Encode dropped frames',
       validate: encodeArgs,
       async run(ctx, args) {
-        const argv = [
-          ENCODE_CLI,
-          '--encoded',
-          path.join(config.mediaRepo, 'encoded'),
-          '--uploads',
-          path.join(config.dataDir, 'uploads'),
-          '--ids',
-          args.ids.join(','),
-          '--workers',
-          '4',
-        ];
-        let stopped = false;
-        let verify = null;
-        const r = await ctx.run(process.execPath, argv, {
-          cwd: DESK_ROOT,
-          timeoutMs: 6 * 60 * 60_000,
-          onLine: (_s, line) => {
-            const p = line.match(/^progress (\d+)\/(\d+)/);
-            if (p) ctx.progress({ done: Number(p[1]), total: Number(p[2]), label: 'Encoding' });
-            if (line.startsWith('stopped:')) stopped = true;
-            const v = line.match(/^verify: (\d+) intact, (\d+) not encoded, (\d+) damaged/);
-            if (v) verify = { ok: Number(v[1]), pending: Number(v[2]), damaged: Number(v[3]) };
-          },
+        const r = await runEncode(ctx, {
+          encodedDir: path.join(config.mediaRepo, 'encoded'),
+          uploadsDir: path.join(config.dataDir, 'uploads'),
+          ids: args.ids,
         });
         if (r.cancelled) return { ok: false, cancelled: true };
-        if (r.code === 2) return { ok: false, refused: true, message: lastLine(r.stdout) };
-        if (r.code !== 0) throw new Error(lastLine(r.stdout) || 'The encoder failed');
-        return { ok: true, stopped, verify };
+        if (r.code === 2) return { ok: false, refused: true, message: r.last };
+        if (r.code !== 0) throw new Error(r.last || 'The encoder failed');
+        return { ok: true, stopped: r.stopped, verify: r.verify };
+      },
+    },
+    'release-run': {
+      label: 'Run the next release steps',
+      validate: releaseArgs,
+      async run(ctx, args) {
+        if (!release) throw new Error('No release engine');
+        return release.run(ctx, args);
       },
     },
     'repo-status': {
@@ -165,5 +162,3 @@ export function createActions(config, deps = {}) {
     },
   };
 }
-
-const lastLine = (text) => String(text).trim().split('\n').pop() ?? '';

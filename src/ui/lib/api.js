@@ -39,6 +39,15 @@ export const startAction = (name, args = {}) => call('POST', `/api/actions/${nam
 export const getJob = (id) => call('GET', `/api/jobs/${id}`);
 export const cancelJob = (id) => call('POST', `/api/jobs/${id}/cancel`, {});
 export const getFramesList = () => call('GET', '/api/frames');
+export const getRelease = () => call('GET', '/api/release');
+export const startRelease = (frames, fullBuild) =>
+  call('POST', '/api/release/start', { frames, fullBuild });
+export const setReleaseMessages = (m) => call('POST', '/api/release/messages', m);
+export const setReleaseOptions = (o) => call('POST', '/api/release/options', o);
+export const overrideLive = (typed) => call('POST', '/api/release/override', { typed });
+export const acceptChurn = () => call('POST', '/api/release/accept-churn', {});
+export const abandonRelease = () => call('POST', '/api/release/abandon', {});
+export const checkService = (service) => call('POST', '/api/health/check', { service });
 export const getSheet = (id) => call('GET', `/api/frames/${id}`);
 export const saveGroups = (id, g) => call('POST', `/api/frames/${id}/groups`, g);
 export const removeUpload = (id, file) => call('POST', `/api/frames/${id}/remove`, { file });

@@ -51,7 +51,7 @@
 {#if signedOut}
   <SignIn />
 {:else}
-  <TopBar route={loc.route} {health} {healthError} />
+  <TopBar route={loc.route} {health} {healthError} onrefresh={refresh} />
   <main>
     {#key `${loc.route}:${loc.route === 'new' ? (loc.params.get('draft') ?? '') : visit}`}
       {#if loc.route === 'new'}

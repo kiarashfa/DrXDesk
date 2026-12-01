@@ -1,7 +1,7 @@
 <script>
   import Poster from '../components/Poster.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import { getFramesList, getOverview } from '../lib/api.js';
+  import { getFramesList, getHealth, getOverview } from '../lib/api.js';
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -13,6 +13,11 @@
   let all = $state(false);
 
   let waitingFrames = $state([]);
+  let rel = $state(null);
+  getHealth().then(
+    (h) => (rel = { release: h.release, lastRelease: h.lastRelease }),
+    () => {},
+  );
 
   getOverview().then(
     (d) => (data = d),
@@ -81,9 +86,17 @@
         >Rated films without frames</span
       >
     </div>
-    <div class="stat">
-      <small>Last release</small><b class="small">–</b><span>None from this desk yet</span>
-    </div>
+    <a class="stat" href="#/release"
+      ><small>{rel?.release ? 'Release' : 'Last release'}</small><b class="small"
+        >{rel?.release ? 'Open' : rel?.lastRelease ? date(rel.lastRelease.closedAt) : '–'}</b
+      ><span
+        >{rel?.release
+          ? 'Continue where it stopped'
+          : rel?.lastRelease
+            ? rel.lastRelease.status
+            : 'None from this desk yet'}</span
+      ></a
+    >
   </div>
 
   {#if waitingFrames.length}

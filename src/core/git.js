@@ -15,7 +15,8 @@ export const WRITE_ENV = 'DRXDESK_ALLOW_GIT_WRITE';
 
 const READ_TIMEOUT_MS = 30_000;
 const NETWORK_TIMEOUT_MS = 120_000;
-const MAX_MESSAGE = 500;
+// A title plus an optional details body listing the films of a batch.
+const MAX_MESSAGE = 8000;
 const MAX_PATH = 400;
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
@@ -184,12 +185,16 @@ export function createGit({ cwd, exec = realExec, env = process.env, redact }) {
     ...extra,
   });
 
-  async function git(args, { timeoutMs = READ_TIMEOUT_MS, okCodes = [0], read = true } = {}) {
+  async function git(
+    args,
+    { timeoutMs = READ_TIMEOUT_MS, okCodes = [0], read = true, maxOutput } = {},
+  ) {
     // Read commands skip optional index locks so they never block the owner's own git use.
     const res = await exec(args, {
       cwd,
       env: spawnEnv(read ? { GIT_OPTIONAL_LOCKS: '0' } : {}),
       timeoutMs,
+      ...(maxOutput ? { maxOutput } : {}),
     });
     if (res.timedOut) {
       throw new GitError(`git ${args.find((a) => !a.startsWith('-')) ?? ''} timed out`, { args });
@@ -215,6 +220,9 @@ export function createGit({ cwd, exec = realExec, env = process.env, redact }) {
 
   return {
     cwd,
+
+    /** Whether write commands would run (the gate, read at call time). */
+    writesAllowed: () => env[WRITE_ENV] === '1',
 
     // ---- read ----
 
@@ -272,6 +280,24 @@ export function createGit({ cwd, exec = realExec, env = process.env, redact }) {
       const r = await git(['log', '-1', '--format=%H%x00%s%x00%cI']);
       const [hash, subject, date] = r.stdout.trim().split('\0');
       return { hash, subject, date };
+    },
+
+    /**
+     * A file's content at HEAD, or null when HEAD does not have it.
+     * @param {string} p repo-relative path
+     * @param {{ maxBytes?: number }} [opts]
+     */
+    async showFile(p, { maxBytes = 128 * 1024 * 1024 } = {}) {
+      const rel = safeRepoPath(p);
+      const r = await git(['--literal-pathspecs', 'show', `HEAD:${rel}`], {
+        okCodes: [0, 128],
+        maxOutput: maxBytes,
+        timeoutMs: 120_000,
+      });
+      if (r.code !== 0) return null;
+      if (Buffer.byteLength(r.stdout) >= maxBytes)
+        throw new GitError(`${rel} is too large to read`);
+      return r.stdout;
     },
 
     /** Size of the object store in bytes (packed plus loose objects). */

@@ -2,8 +2,8 @@
   import HealthPanel from './HealthPanel.svelte';
   import { THEMES, applyTheme, readTheme } from '../lib/theme.js';
 
-  /** @type {{ route: string, health: object | null, healthError: string }} */
-  let { route, health, healthError } = $props();
+  /** @type {{ route: string, health: object | null, healthError: string, onrefresh?: () => void }} */
+  let { route, health, healthError, onrefresh } = $props();
 
   const LINKS = [
     ['new', 'New film'],
@@ -26,7 +26,11 @@
     if (healthError) return 'bad';
     if (!health) return 'wait';
     const repoOk = health.repos.every((r) => r.ok) && health.problems.length === 0;
-    return repoOk && health.keys.tmdb && health.keys.omdb ? 'ok' : 'warn';
+    const keysOk = health.keys.tmdb && health.keys.omdb;
+    const spaceOk = !(health.disk ?? []).some((d) => d.low);
+    const cacheOk = health.omdb?.cache?.present !== false;
+    const sizeOk = !health.meter?.warn && !health.meter?.packWarn;
+    return repoOk && keysOk && spaceOk && cacheOk && sizeOk ? 'ok' : 'warn';
   });
 
   function onWindowClick(e) {
@@ -58,7 +62,7 @@
       <span class="sr-only">Health</span>
     </button>
     {#if open}
-      <HealthPanel {health} error={healthError} />
+      <HealthPanel {health} error={healthError} {onrefresh} />
     {/if}
   </div>
   <div class="theme-switch" role="group" aria-label="Theme">
