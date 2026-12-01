@@ -14,7 +14,7 @@
     "test": "vitest run --config config/vite.config.js",
     "build": "vite build --config config/vite.config.js",
     "dev:ui": "vite --config config/vite.config.js",
-    "lint": "eslint --config config/eslint.config.js .",
+    "lint": "eslint --config config/eslint.config.js config scripts src tests",
     "format": "prettier --write config scripts src tests",
     "format:check": "prettier --check config scripts src tests"
   },
