@@ -38,18 +38,48 @@ export const previewDrafts = (ids) => call('POST', '/api/drafts/preview', { ids 
 export const startAction = (name, args = {}) => call('POST', `/api/actions/${name}`, { args });
 export const getJob = (id) => call('GET', `/api/jobs/${id}`);
 export const cancelJob = (id) => call('POST', `/api/jobs/${id}/cancel`, {});
+export const getFramesList = () => call('GET', '/api/frames');
+export const getSheet = (id) => call('GET', `/api/frames/${id}`);
+export const saveGroups = (id, g) => call('POST', `/api/frames/${id}/groups`, g);
+export const removeUpload = (id, file) => call('POST', `/api/frames/${id}/remove`, { file });
+export const stopEncode = () => call('POST', '/api/frames/stop', {});
+export const previewUrl = (id, file, large = false) =>
+  `/api/frames/${id}/preview/${file}${large ? '?size=large' : ''}`;
+export const publishedUrl = (id, frame, large = false) =>
+  `/api/frames/${id}/published/${String(frame).padStart(3, '0')}${large ? '' : '-640'}.avif`;
+
+/** Upload one image file for a film. Resolves with the stored entry ({ file, duplicate }). */
+export async function uploadFile(id, file) {
+  const res = await fetch(`/api/uploads/${id}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      'X-File-Name': encodeURIComponent(file.name),
+      'Content-Type': 'application/octet-stream',
+    },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? res.statusText);
+  return data;
+}
 
 /**
  * Start an action and wait for it to finish, passing log lines as they arrive.
- * Resolves with the finished job ({ state, result, error }).
+ * Resolves with the finished job ({ state, result, error }). onState gets each state
+ * update (with progress, for jobs that report it).
  */
-export async function runAction(name, args = {}, onLog = () => {}) {
+export async function runAction(name, args = {}, onLog = () => {}, onState = () => {}) {
   const { job } = await startAction(name, args);
   return new Promise((resolve, reject) => {
     const es = new EventSource(`/api/jobs/${job.id}/events`);
     let last = job;
     es.addEventListener('log', (e) => onLog(JSON.parse(e.data)));
-    es.addEventListener('state', (e) => (last = JSON.parse(e.data)));
+    es.addEventListener('state', (e) => {
+      last = JSON.parse(e.data);
+      onState(last);
+    });
     es.addEventListener('end', () => {
       es.close();
       getJob(job.id).then(

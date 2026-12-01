@@ -1,7 +1,7 @@
 <script>
   import Poster from '../components/Poster.svelte';
   import EmptyState from '../components/EmptyState.svelte';
-  import { getOverview } from '../lib/api.js';
+  import { getFramesList, getOverview } from '../lib/api.js';
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -12,9 +12,15 @@
   let filter = $state('');
   let all = $state(false);
 
+  let waitingFrames = $state([]);
+
   getOverview().then(
     (d) => (data = d),
     (e) => (error = e.message),
+  );
+  getFramesList().then(
+    (d) => (waitingFrames = d.pending),
+    () => {},
   );
 
   let todo = $derived.by(() => {
@@ -80,6 +86,23 @@
     </div>
   </div>
 
+  {#if waitingFrames.length}
+    <h2 class="sub">Frames waiting for a release</h2>
+    <div class="waiting" data-testid="frames-waiting">
+      {#each waitingFrames as w (w.id)}
+        <a class="w" href="#/new?frames={w.id}">
+          <b>{w.title ?? `TMDB ${w.id}`}</b>
+          <small
+            >{w.year ? `${w.year} · ` : ''}{w.files} frame{w.files > 1 ? 's' : ''} · {w.encode
+              .full === w.encode.total && w.encode.thumb === w.encode.total
+              ? 'encoded'
+              : 'not encoded yet'}</small
+          >
+        </a>
+      {/each}
+    </div>
+  {/if}
+
   <h2 class="sub">Frame to-do</h2>
   <p class="muted note">
     Only films you have rated that have no frames yet (not the whole archive), newest first.
@@ -97,6 +120,7 @@
       {#each todo as t (t.id)}
         <div class="t">
           <Poster path={t.poster} size="w185" /><b>{t.title}</b><small>{t.year}</small>
+          <a class="btn small add" href="#/new?frames={t.id}">Add frames</a>
         </div>
       {/each}
     </div>
@@ -212,6 +236,27 @@
     font: 600 0.98rem/1.2 var(--font-display);
   }
   .t small {
+    color: var(--ink-muted);
+  }
+  .t .add {
+    justify-self: start;
+  }
+  .waiting {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .waiting .w {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel));
+    text-decoration: none;
+    color: inherit;
+  }
+  .waiting small {
     color: var(--ink-muted);
   }
   .more {

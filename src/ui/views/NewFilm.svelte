@@ -3,6 +3,7 @@
   import ScoreInput from '../components/ScoreInput.svelte';
   import PostPreview from '../components/PostPreview.svelte';
   import Calibration from '../components/Calibration.svelte';
+  import FrameSheet from '../components/FrameSheet.svelte';
   import {
     createDraft,
     getDrafts,
@@ -24,6 +25,7 @@
       steps: [
         ['find', 'Find', 'Search TMDB'],
         ['score', 'Score', 'Ten parts'],
+        ['frames', 'Frames', 'Optional'],
         ['save', 'Save', 'Draft and post'],
       ],
     },
@@ -33,7 +35,17 @@
       steps: [
         ['find', 'Find', 'Rated film'],
         ['score', 'Score', 'Change parts'],
+        ['frames', 'Frames', 'Optional'],
         ['save', 'Save', 'Draft'],
+      ],
+    },
+    frames: {
+      title: 'Add frames',
+      lede: 'Frames go out with the next release. The ratings file is not touched.',
+      steps: [
+        ['find', 'Find', 'Rated film'],
+        ['frames', 'Frames', 'Drop and group'],
+        ['save', 'Save', 'Replies'],
       ],
     },
     fix: {
@@ -75,11 +87,13 @@
   let busy = $state(false);
   let scoreInput = $state();
   let qInput = $state();
+  let frameSummary = $state(null);
 
   let flow = $derived(FLOWS[mode]);
   let idx = $derived(flow.steps.findIndex((s) => s[0] === step));
   let isLast = $derived(idx === flow.steps.length - 1);
   let t = $derived(totals(scores));
+  let filmId = $derived(info ? (info.rated?.ids?.[0] ?? info.film.tmdbId) : null);
   let canNext = $derived(
     step === 'find'
       ? !!info && !(info.rated && mode === 'new')
@@ -99,6 +113,14 @@
   $effect(() => {
     const id = params.get('draft');
     if (id && id !== draft?.id) openDraft(id);
+  });
+
+  // Add frames from the Home to-do: #/new?frames=<tmdbId>
+  $effect(() => {
+    const id = Number(params.get('frames'));
+    if (Number.isInteger(id) && id > 0 && !info) {
+      loadFilm(id).then(() => info && startMode('frames'));
+    }
   });
 
   async function openDraft(id) {
@@ -173,10 +195,12 @@
     mode = m;
     draft = null;
     const r = info.rated;
-    title = r.title;
-    year = r.year;
+    title = r?.title ?? info.film.title;
+    year = r?.year ?? info.film.year;
     tag = titleTag(info.film.title);
-    if (m === 'rerate') {
+    if (m === 'frames') {
+      step = 'frames';
+    } else if (m === 'rerate') {
       scores = r.scores.slice();
       previous = r.scores.slice();
       step = 'score';
@@ -193,7 +217,7 @@
   // Autosave: the film being scored is a draft with status "draft".
   let timer;
   function autosave() {
-    if (mode === 'fix' || !info || (mode === 'new' && info.rated)) return;
+    if (mode === 'fix' || mode === 'frames' || !info || (mode === 'new' && info.rated)) return;
     clearTimeout(timer);
     timer = setTimeout(saveNow, 500);
   }
@@ -231,6 +255,16 @@
   }
 
   async function finish(next) {
+    if (mode === 'frames') {
+      say(
+        frameSummary?.count
+          ? `Frames kept for ${title}: they go out with the next release`
+          : 'No frames added',
+      );
+      if (next) reset();
+      else location.hash = '#/';
+      return;
+    }
     busy = true;
     try {
       if (mode === 'fix') {
@@ -313,10 +347,10 @@
       {#if isLast && mode !== 'fix'}<button
           class="btn big"
           onclick={() => finish(true)}
-          disabled={busy}>Save, rate next &rarr;</button
+          disabled={busy}>{mode === 'frames' ? 'Done, next film' : 'Save, rate next'} &rarr;</button
         >{/if}
       <button class="btn primary big" data-testid="flow-next" onclick={next} disabled={!canNext}
-        >{isLast ? 'Save draft' : 'Continue →'}</button
+        >{isLast ? (mode === 'frames' ? 'Done' : 'Save draft') : 'Continue →'}</button
       >
     </div>
   </div>
@@ -408,6 +442,7 @@
               <div class="opts">
                 <button class="btn primary" onclick={() => startMode('rerate')}>Re-rate</button>
                 <button class="btn" onclick={() => startMode('fix')}>Fix title or year</button>
+                <button class="btn" onclick={() => startMode('frames')}>Add frames</button>
               </div>
             {/if}
           </div>
@@ -437,6 +472,16 @@
       goes back, a pasted line of ten digits fills everything.{#if previous}
         Dashed outline: the score before this re-rate.{/if}
     </p>
+  {:else if step === 'frames' && info}
+    <div class="frames-head">
+      <p class="muted">
+        <b>{info.film.title}</b> ({info.film.year ?? '?'}). Dropped frames stay on this computer
+        until a release publishes them.
+      </p>
+      {#if mode !== 'frames'}<button class="btn" onclick={() => go('save')}>Skip for now</button
+        >{/if}
+    </div>
+    <FrameSheet id={filmId} bind:summary={frameSummary} />
   {:else if step === 'fix' && info}
     <div class="card">
       <div class="fix">
@@ -501,7 +546,13 @@
       <Poster path={info.film.poster} size="w185" cls="sum-poster" />
       <div>
         <div class="kind">
-          {mode === 'new' ? 'New film draft' : mode === 'rerate' ? 'Re-rate draft' : 'Edit draft'}
+          {mode === 'new'
+            ? 'New film draft'
+            : mode === 'rerate'
+              ? 'Re-rate draft'
+              : mode === 'frames'
+                ? 'Frames'
+                : 'Edit draft'}
         </div>
         {#if mode === 'new'}
           <div class="names">
@@ -525,6 +576,16 @@
               ? ` · TMDB ${info.rated.ids[0]} → ${newId}`
               : ''}
           </p>
+        {:else if mode === 'frames'}
+          <p data-testid="frames-summary">
+            {frameSummary?.count
+              ? `${frameSummary.count} new frame${frameSummary.count > 1 ? 's' : ''}`
+              : 'No new frames'}{frameSummary?.hasPublished
+              ? ', numbered after the published ones (the lead stays)'
+              : ''}.{frameSummary?.notEncoded
+              ? ' Some are not encoded yet; the release encodes them.'
+              : ''}
+          </p>
         {:else}
           <p class="mono">
             <span class="c">{scores.slice(0, 5).join(' ')}</span> |
@@ -537,19 +598,54 @@
         <p class="muted">
           {mode === 'new'
             ? 'The draft lands at the end of the ratings file when you apply it.'
-            : 'The row keeps its place in the ratings file.'}
+            : mode === 'frames'
+              ? 'The ratings file is not touched.'
+              : 'The row keeps its place in the ratings file.'}
+          {#if mode !== 'frames' && frameSummary?.count}
+            {frameSummary.count} new frame{frameSummary.count > 1 ? 's' : ''} go out with the release.
+          {/if}
         </p>
       </div>
     </div>
     {#if mode !== 'fix'}
-      <div class="card post">
-        <div class="post-head">
-          <h2>Post</h2>
-          <button class="btn" onclick={() => copyText(postKit({ tag, year, scores }))}
-            >Copy text</button
-          >
+      <div class="kit" class:solo={mode === 'frames'}>
+        {#if mode !== 'frames'}
+          <div class="card post">
+            <div class="post-head">
+              <h2>Post</h2>
+              <button class="btn" onclick={() => copyText(postKit({ tag, year, scores }))}
+                >Copy text</button
+              >
+            </div>
+            {#if frameSummary?.lead}<img
+                class="one"
+                src={frameSummary.lead.src}
+                alt="Lead frame"
+              />{/if}
+            <pre class="mono">{postKit({ tag, year, scores })}</pre>
+          </div>
+        {/if}
+        <div class="card post">
+          <h2>Replies (P.S.)</h2>
+          {#if frameSummary?.groups.length}
+            <div class="replies" data-testid="replies">
+              {#each frameSummary.groups as g, i (i)}
+                {@const text = g.title ? `P.S. ${g.title}` : 'P.S.'}
+                <div class="reply">
+                  <div class="post-head">
+                    <pre class="mono">{text}</pre>
+                    <button class="btn small" onclick={() => copyText(text)}>Copy text</button>
+                  </div>
+                  <div class="q4">
+                    {#each g.images as src (src)}<img {src} alt="" loading="lazy" />{/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted">No replies: no frame groups yet.</p>
+          {/if}
         </div>
-        <pre class="mono">{postKit({ tag, year, scores })}</pre>
       </div>
     {/if}
   {/if}
@@ -820,8 +916,62 @@
   .f {
     color: var(--form-c);
   }
-  .post {
+  .kit {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 1.2rem;
+    align-items: start;
     margin-top: 1.2rem;
+  }
+  .kit.solo {
+    grid-template-columns: minmax(0, 640px);
+  }
+  .post h2 {
+    font-size: 1.25rem;
+  }
+  .one {
+    width: 100%;
+    aspect-ratio: 2.4 / 1;
+    object-fit: cover;
+    border-radius: 10px;
+    margin-top: 0.6rem;
+  }
+  .replies {
+    display: grid;
+    gap: 0.8rem;
+    margin-top: 0.6rem;
+    border-left: 2px solid var(--border-strong);
+    padding-left: 1rem;
+  }
+  .reply {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .reply pre {
+    margin: 0;
+  }
+  .q4 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .q4 img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    display: block;
+  }
+  .frames-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.8rem;
+  }
+  .frames-head p {
+    margin: 0;
   }
   .post-head {
     display: flex;
@@ -843,7 +993,8 @@
     .right {
       justify-content: flex-end;
     }
-    .score-grid {
+    .score-grid,
+    .kit {
       grid-template-columns: 1fr;
     }
   }
@@ -855,6 +1006,14 @@
     .fix,
     .pick {
       grid-template-columns: 1fr;
+    }
+    .summary {
+      grid-template-columns: 72px 1fr;
+      gap: 0.8rem;
+    }
+    .frames-head {
+      flex-direction: column;
+      align-items: flex-start;
     }
   }
 </style>

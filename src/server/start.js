@@ -14,6 +14,8 @@ import { createDraftStore } from '../core/drafts.js';
 import { createSearch } from '../core/tmdb-search.js';
 import { createCatalog, createStillsIndex } from '../core/rates.js';
 import { createRatingsApi } from './ratings-api.js';
+import { createFrames } from '../core/frames.js';
+import { createFramesApi } from './frames-api.js';
 
 export const BIND = '127.0.0.1';
 
@@ -102,12 +104,29 @@ export async function startServer({
   });
   const store = createDraftStore({ file: path.join(config.dataDir, 'drafts.json') });
   const stills = createStillsIndex(config.mediaRepo);
+  const catalog = createCatalog(config.ratesRepo);
   const ratingsApi = createRatingsApi({
     config,
     store,
     search: createSearch({ keys, ...(fetchImpl ? { fetchImpl } : {}) }),
-    catalog: createCatalog(config.ratesRepo),
+    catalog,
     stills,
+  });
+  const encodedDir = path.join(config.mediaRepo, 'encoded');
+  const uploadsDir = path.join(config.dataDir, 'uploads');
+  const frames = createFrames({
+    uploadsDir,
+    mediaRepo: config.mediaRepo,
+    encodedDir,
+    cacheDir: path.join(config.dataDir, 'cache'),
+    git: createGit({ cwd: config.mediaRepo }),
+  });
+  const framesApi = createFramesApi({
+    frames,
+    mediaRepo: config.mediaRepo,
+    encodedDir,
+    catalog,
+    currentJob: () => runner.current(),
   });
   let handler = null;
   const server = http.createServer((req, res) => handler(req, res));
@@ -119,9 +138,9 @@ export async function startServer({
     guard,
     runner,
     actions: actions ?? createActions(config, { store, stills }),
-    routes: [ratingsApi],
+    routes: [ratingsApi, framesApi],
     distDir,
-    uploadsDir: path.join(config.dataDir, 'uploads'),
+    uploadsDir,
     health: health ?? createHealth({ config, keys, runner }),
     redact: keys.redact,
     uploadLimits,

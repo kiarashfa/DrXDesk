@@ -2,8 +2,12 @@
 // endpoint: each action validates its own arguments and runs known programs with
 // argument arrays. Actions run as jobs (one at a time, logged, cancellable).
 
+import path from 'node:path';
 import { HttpError } from './http.js';
 import { ApplyError, applyDrafts, undoLastApply } from '../core/apply.js';
+import { DESK_ROOT } from '../core/config.js';
+
+const ENCODE_CLI = path.join(DESK_ROOT, 'src', 'pipeline', 'encode-cli.js');
 
 const GIT_ENV = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_OPTIONAL_LOCKS: '0' };
 
@@ -29,6 +33,21 @@ function applyArgs(args) {
   if (force !== undefined && typeof force !== 'boolean')
     throw new HttpError(400, 'force must be true or false');
   return { ids: [...new Set(ids)], expectHash, force: force === true };
+}
+
+function encodeArgs(args) {
+  const { ids } = args ?? {};
+  const extra = Object.keys(args ?? {}).filter((k) => k !== 'ids');
+  if (extra.length) throw new HttpError(400, `Unknown argument ${extra[0]}`);
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 50 ||
+    !ids.every((x) => Number.isInteger(x) && x > 0 && x < 1e10)
+  ) {
+    throw new HttpError(400, 'ids must be 1 to 50 TMDB ids');
+  }
+  return { ids: [...new Set(ids)] };
 }
 
 /**
@@ -84,6 +103,40 @@ export function createActions(config, deps = {}) {
         }
       },
     },
+    'encode-frames': {
+      label: 'Encode dropped frames',
+      validate: encodeArgs,
+      async run(ctx, args) {
+        const argv = [
+          ENCODE_CLI,
+          '--encoded',
+          path.join(config.mediaRepo, 'encoded'),
+          '--uploads',
+          path.join(config.dataDir, 'uploads'),
+          '--ids',
+          args.ids.join(','),
+          '--workers',
+          '4',
+        ];
+        let stopped = false;
+        let verify = null;
+        const r = await ctx.run(process.execPath, argv, {
+          cwd: DESK_ROOT,
+          timeoutMs: 6 * 60 * 60_000,
+          onLine: (_s, line) => {
+            const p = line.match(/^progress (\d+)\/(\d+)/);
+            if (p) ctx.progress({ done: Number(p[1]), total: Number(p[2]), label: 'Encoding' });
+            if (line.startsWith('stopped:')) stopped = true;
+            const v = line.match(/^verify: (\d+) intact, (\d+) not encoded, (\d+) damaged/);
+            if (v) verify = { ok: Number(v[1]), pending: Number(v[2]), damaged: Number(v[3]) };
+          },
+        });
+        if (r.cancelled) return { ok: false, cancelled: true };
+        if (r.code === 2) return { ok: false, refused: true, message: lastLine(r.stdout) };
+        if (r.code !== 0) throw new Error(lastLine(r.stdout) || 'The encoder failed');
+        return { ok: true, stopped, verify };
+      },
+    },
     'repo-status': {
       label: 'Read the git status of both repositories',
       validate: noArgs,
@@ -112,3 +165,5 @@ export function createActions(config, deps = {}) {
     },
   };
 }
+
+const lastLine = (text) => String(text).trim().split('\n').pop() ?? '';

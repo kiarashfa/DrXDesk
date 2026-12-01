@@ -19,7 +19,8 @@
     "lint": "eslint --config config/eslint.config.js config scripts src tests",
     "format": "prettier --write config scripts src tests",
     "format:check": "prettier --check config scripts src tests",
-    "test:ui": "npm run build && playwright test --config config/playwright.config.js"
+    "test:ui": "npm run build && playwright test --config config/playwright.config.js",
+    "parity:frames": "node scripts/frames-parity.mjs"
   },
   "prettier": {
     "singleQuote": true,
@@ -38,7 +39,8 @@
     ]
   },
   "dependencies": {
-    "dotenv": "^17.4.2"
+    "dotenv": "^17.4.2",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -166,17 +166,30 @@ export async function createJobRunner({
         queue.push(p);
         return p;
       };
+      let lastSave = 0;
       const ctx = {
         signal,
         log: (text) => log('info', text),
-        /** Run a process; its output lines go to the job log. */
+        /** Run a process; its output lines go to the job log (and to opts.onLine). */
         run: (cmd, argv, opts = {}) =>
           run(cmd, argv, {
             timeoutMs: 10 * 60_000,
             ...opts,
             signal,
-            onLine: (s, line) => log(s, line),
+            onLine: (s, line) => {
+              opts.onLine?.(s, line);
+              return log(s, line);
+            },
           }),
+        /** Record progress ({ done, total, label }); listeners get a state event. */
+        progress: (p) => {
+          job.progress = { done: p.done, total: p.total, label: p.label ?? null };
+          emit(id, { type: 'state', job });
+          if (now() - lastSave > 1000) {
+            lastSave = now();
+            queue.push(save(job));
+          }
+        },
       };
       const done = (async () => {
         // The final state is published only after the runner is free again, so a caller

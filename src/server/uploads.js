@@ -110,9 +110,11 @@ export async function receiveUpload(req, { uploadsDir, tmdbId, limits = UPLOAD_L
       if (failed) return;
       failed = true;
       req.unpipe?.(out);
-      out.destroy();
       req.resume();
-      reject(err);
+      // Wait until the file is closed (an open still pending would otherwise create the
+      // temp file after it was removed).
+      out.once('close', () => reject(err));
+      out.destroy();
     };
     req.on('data', (c) => {
       size += c.length;

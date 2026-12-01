@@ -91,6 +91,10 @@ a {
   font-size: 1rem;
   border-radius: 10px;
 }
+.btn.small {
+  padding: 0.3em 0.7em;
+  font-size: 0.85rem;
+}
 .btn[disabled],
 .btn[aria-disabled='true'] {
   opacity: 0.4;

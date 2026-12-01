@@ -274,6 +274,13 @@ export function createGit({ cwd, exec = realExec, env = process.env, redact }) {
       return { hash, subject, date };
     },
 
+    /** Size of the object store in bytes (packed plus loose objects). */
+    async packSize() {
+      const r = await git(['count-objects', '-v']);
+      const kib = (name) => Number(r.stdout.match(new RegExp(`^${name}: (\\d+)`, 'm'))?.[1] ?? 0);
+      return (kib('size-pack') + kib('size')) * 1024;
+    },
+
     /** Tracked files plus untracked files that are not ignored. */
     async listFiles() {
       const r = await git([

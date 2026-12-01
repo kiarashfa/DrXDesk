@@ -59,3 +59,14 @@ export function readJson(req, limit = 64 * 1024) {
     req.on('error', reject);
   });
 }
+
+/** Send bytes (an image). Private to this browser; may be cached briefly. */
+export function sendBytes(res, status, buf, type, { maxAge = 0 } = {}) {
+  res.writeHead(status, {
+    ...BASE_HEADERS,
+    'Content-Type': type,
+    'Cache-Control': maxAge ? `private, max-age=${maxAge}` : 'no-store',
+    'Content-Length': buf.length,
+  });
+  res.end(buf);
+}
