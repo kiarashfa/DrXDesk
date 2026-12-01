@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULTS, DESK_ROOT } from '../src/core/config.js';
 import { createKeys } from '../src/core/keys.js';
 import { startServer } from '../src/server/start.js';
-import { createFakeGit } from './helpers/fake-git.js';
+import { createFakeGit } from '../src/core/fake-git.js';
 
 const realRates = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const present = existsSync(path.join(realRates, 'shared', 'ratings.mjs'));

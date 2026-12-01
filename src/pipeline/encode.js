@@ -23,6 +23,7 @@ import { existsSync, promises as fsp } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ENC, FILES, KINDS, SETTINGS, parseJsonl, sha1 } from './settings.js';
+import { renameWithRetry } from '../core/fsx.js';
 
 export class EncodeError extends Error {
   constructor(code, message) {
@@ -207,7 +208,7 @@ export async function encodeSources({
             const out = await encodeBuffer(input, s.kind);
             const p = outPath(encodedDir, s.kind, s.key);
             await fsp.writeFile(p + '.part', out.data);
-            await fsp.rename(p + '.part', p);
+            await renameWithRetry(p + '.part', p);
             await hooks.afterWrite?.(s.key, s.kind);
             // The manifest line is the commit point: written only after the file is in place.
             const rec = {

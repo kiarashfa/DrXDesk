@@ -1,4 +1,4 @@
-// A small stand-in for git over fixture folders, for release tests. It keeps a HEAD
+// A small stand-in for git over fixture folders, for release tests and rehearsals. It keeps a HEAD
 // snapshot of each folder's files, so status, show, commit and push behave like the
 // real thing for the commands the git seam sends, and it records every argv in order.
 // Nothing here ever runs the real git.

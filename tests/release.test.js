@@ -27,7 +27,8 @@ import {
 import { encodeSources } from '../src/pipeline/encode.js';
 import { publishFrames } from '../src/pipeline/publish.js';
 import { sha1, sourceKey } from '../src/pipeline/settings.js';
-import { createFakeGit } from './helpers/fake-git.js';
+import { createFakeGit } from '../src/core/fake-git.js';
+import { createDraftStore } from '../src/core/drafts.js';
 
 const realRates = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const present = existsSync(path.join(realRates, 'shared', 'ratings.mjs'));
@@ -669,6 +670,43 @@ describe.skipIf(!present)('churn check', () => {
     const add = fake.writes().find((w) => w[1] === 'add');
     expect(add).not.toContain('data/notes.txt');
     expect(add.slice(2).every((p) => p === '--' || RATES_FILES.includes(p))).toBe(true);
+  }, 60_000);
+});
+
+describe.skipIf(!present)('after a release', () => {
+  it('marks the applied drafts of released films and watches no deploy off GitHub', async () => {
+    const fake = makeFake();
+    fake.repo(rates).url = path.join(tmp, 'origin-rates.git'); // a local remote
+    const store = createDraftStore({ file: path.join(data, 'drafts.json') });
+    const d = await store.create({
+      kind: 'add',
+      tmdbId: 900,
+      title: 'New One',
+      year: 2024,
+      scores: [5, 5, 5, 5, 5, 4, 4, 4, 4, 4],
+      status: 'ready',
+    });
+    await store.setStatus([d.id], 'applied');
+    addRow({ title: 'New One', year: 2024, tmdbId: 900, scores: [5, 5, 5, 5, 5, 4, 4, 4, 4, 4] });
+    const { frames, git, ctx } = setup({ fake });
+    const release = createRelease({
+      config: { ratesRepo: rates, mediaRepo: media, dataDir: data },
+      store: createReleaseStore({ dir: path.join(data, 'jobs', 'releases') }),
+      frames,
+      git,
+      drafts: store,
+      sleep: async () => {},
+    });
+    await release.start({});
+    await release.run(ctx);
+    await release.run(ctx, { step: 'rc' });
+    const r = await release.run(ctx, { step: 'rp' });
+    expect(r.status).toBe('done');
+    const [h] = await release.history(1);
+    expect(h.steps.deploy).toMatchObject({ state: 'done', detail: /not on GitHub/ });
+    const [after] = await store.list();
+    expect(after).toMatchObject({ status: 'applied', releaseId: h.id });
+    expect(after.releasedAt).toBeGreaterThan(0);
   }, 60_000);
 });
 

@@ -1,5 +1,6 @@
-/* Theme tokens shared with the site (DrXRates src/styles/global.css): light, dark and
-   matrix. Content is blue and form is red in every theme. */
+/* Theme tokens from the site (DrXRates src/styles/global.css): light, dark and matrix.
+   Content is blue and form is red in every theme. Text colours here are adjusted so
+   small text reaches a contrast of 4.5:1 on every background (WCAG AA). */
 :root {
   --font-display: 'EB Garamond Variable', Georgia, serif;
   --font-ui: 'Inter Variable', system-ui, sans-serif;
@@ -16,16 +17,17 @@
   --bg-raised: #ffffff;
   --ink: #221e19;
   --ink-muted: #6d6557;
-  --ink-faint: #9b9284;
+  --ink-faint: #736a5d;
   --border: #d9d0bc;
   --border-strong: #b8ac91;
-  --accent: #8a6d3b;
+  --accent: #836738;
   --content-c: #2d64a4;
   --content-bg: #e3ecf6;
   --form-c: #b13a31;
   --form-bg: #f7e6e3;
   --ok: #3b7a46;
-  --warn: #a0661c;
+  --warn: #955f1a;
+  --on-warn: #ffffff;
   --bad: #b13a31;
 }
 :root[data-theme='dark'] {
@@ -35,7 +37,7 @@
   --bg-raised: #201d19;
   --ink: #eae4d8;
   --ink-muted: #a49b8d;
-  --ink-faint: #6f685d;
+  --ink-faint: #8e8678;
   --border: #2e2a24;
   --border-strong: #4a4238;
   --accent: #c9a86a;
@@ -45,6 +47,7 @@
   --form-bg: #3a1a17;
   --ok: #7bbf7f;
   --warn: #d9a44f;
+  --on-warn: #111111;
   --bad: #e0685e;
 }
 :root[data-theme='matrix'] {
@@ -54,7 +57,7 @@
   --bg-raised: #0a2012;
   --ink: #c8f2d8;
   --ink-muted: #6fad8b;
-  --ink-faint: #3f7557;
+  --ink-faint: #4f936d;
   --border: #123c26;
   --border-strong: #1e6040;
   --accent: #3aff8f;
@@ -64,6 +67,7 @@
   --form-bg: #33070d;
   --ok: #3aff8f;
   --warn: #ffd24a;
+  --on-warn: #111111;
   --bad: #ff4d55;
   --font-display: var(--font-mono);
   --font-numeral: var(--font-mono);

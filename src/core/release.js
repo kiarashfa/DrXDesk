@@ -24,7 +24,7 @@ import { existsSync, promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { writeFileAtomic } from './fsx.js';
+import { renameWithRetry, writeFileAtomic } from './fsx.js';
 import { GitWriteRefused } from './git.js';
 import { DESK_ROOT } from './config.js';
 import { sharedModules } from './rates.js';
@@ -830,8 +830,12 @@ export function createRelease({
     if (R.steps.rp.state === 'rehearsed')
       return { state: 'rehearsed', detail: 'Rehearsal: nothing was pushed, so no deploy' };
     const gh = githubRepo(await git.rates.remoteUrl('origin'));
+    // A remote that is not on GitHub (a local rehearsal remote) has no deploy to watch.
     if (!gh)
-      throw new ReleaseError('The ratings repo has no GitHub origin; check the deploy by hand');
+      return {
+        state: 'done',
+        detail: 'The origin is not on GitHub, so there is no deploy to watch',
+      };
     const sha = R.repos.rates.pushed;
     const api = `https://api.github.com/repos/${gh.owner}/${gh.repo}/actions/runs?head_sha=${sha}&per_page=5`;
     const page = `https://github.com/${gh.owner}/${gh.repo}/actions`;
@@ -949,9 +953,12 @@ export function createRelease({
         const to = path.join(config.dataDir, 'released', R.id, String(f.id));
         if (existsSync(from)) {
           await fsp.mkdir(path.dirname(to), { recursive: true });
-          await fsp.rename(from, to);
+          await renameWithRetry(from, to);
         }
       }
+      // Applied drafts of these films have now gone out.
+      const ids = R.ratings.changes.filter((c) => c.kind !== 'remove').map((c) => c.ids[0]);
+      if (ids.length) await drafts.markReleased?.(ids, R.id).catch(() => 0);
     }
     await store.close();
   }

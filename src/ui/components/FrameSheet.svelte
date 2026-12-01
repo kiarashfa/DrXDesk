@@ -234,10 +234,7 @@
   }
 
   function onTileKey(e, file, gi) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      open(file);
-    } else if ((e.key === '[' || e.key === ']') && gi !== null) {
+    if ((e.key === '[' || e.key === ']') && gi !== null) {
       // Move to the previous or next group with room (or a new group at the end).
       e.preventDefault();
       const dir = e.key === '[' ? -1 : 1;
@@ -286,18 +283,42 @@
   }
 
   // --- Preview and compare --------------------------------------------------------------
-  function open(file) {
+  // Dialogs take the focus while open and give it back to what opened them.
+  let opener = null;
+  function remember(el) {
+    opener = el ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  }
+  function giveBack() {
+    const el = opener;
+    opener = null;
+    if (el?.isConnected) setTimeout(() => el.focus(), 0);
+  }
+  function closeDialogs() {
+    lightbox = null;
+    compare = null;
+    giveBack();
+  }
+  /** @param {HTMLElement} node */
+  function takeFocus(node) {
+    node.focus();
+  }
+  function open(file, el) {
+    remember(el);
     const i = frames.findIndex((f) => f.file === file);
     lightbox = i >= 0 ? i : null;
   }
-  function openPublished(frame) {
+  function openPublished(frame, el) {
+    remember(el);
     lightbox = published.findIndex((f) => f.frame === frame);
+  }
+  function openCompare(p, el) {
+    remember(el);
+    compare = p;
   }
   function onKey(e) {
     if (lightbox === null && !compare) return;
     if (e.key === 'Escape') {
-      lightbox = null;
-      compare = null;
+      closeDialogs();
     } else if (lightbox !== null && e.key === 'ArrowRight')
       lightbox = Math.min(frames.length - 1, lightbox + 1);
     else if (lightbox !== null && e.key === 'ArrowLeft') lightbox = Math.max(0, lightbox - 1);
@@ -348,7 +369,7 @@
             ? `${label(p.a)} looks like published ${pad(Number(p.b.slice(1)))}`
             : `${label(p.a)} and ${label(p.b)} look almost the same`}</span
         >
-        <button class="btn small" onclick={() => (compare = p)}>Compare</button>
+        <button class="btn small" onclick={(e) => openCompare(p, e.currentTarget)}>Compare</button>
       {/each}
       {#each sheet.warnings.aspect as a (a.file)}
         <span class="chip warn"
@@ -432,7 +453,7 @@
         {#each published as f (f.frame)}
           <button
             class="pub"
-            onclick={() => openPublished(f.frame)}
+            onclick={(e) => openPublished(f.frame, e.currentTarget)}
             aria-label="Frame {pad(f.frame)}"
           >
             <img
@@ -457,7 +478,11 @@
       ondrop={(e) => onDrop(e, 'lead')}
     >
       {#if lead}
-        <button class="lead-img" onclick={() => open(lead)} aria-label="Preview the lead frame">
+        <button
+          class="lead-img"
+          onclick={(e) => open(lead, e.currentTarget)}
+          aria-label="Preview the lead frame"
+        >
           <img src={previewUrl(id, lead)} alt="Lead frame" />
         </button>
         <div class="cap"><span class="chip ok">Lead · {label(lead)}</span></div>
@@ -493,16 +518,13 @@
             onchange={persist}
           />
         </div>
-        <div class="quad">
+        <div class="quad" role="list">
           {#each g.files as file, k (file)}
             <div
               class="tile"
               class:dragging={dragged === file}
               draggable="true"
-              tabindex="0"
-              role="button"
-              aria-label="Frame {label(file)}, {byFile.get(file)
-                ?.original}. Enter to preview, [ and ] to move between groups, Delete to remove."
+              role="listitem"
               ondragstart={(e) => {
                 dragged = file;
                 e.dataTransfer.effectAllowed = 'move';
@@ -513,10 +535,16 @@
                 e.stopPropagation();
                 onDrop(e, { g: gi, at: k });
               }}
-              onkeydown={(e) => onTileKey(e, file, gi)}
-              onclick={() => open(file)}
             >
-              <img src={previewUrl(id, file)} alt="" loading="lazy" />
+              <button
+                class="pick"
+                aria-label="Frame {label(file)}, {byFile.get(file)
+                  ?.original}. Enter to preview, [ and ] to move between groups, Delete to remove."
+                onkeydown={(e) => onTileKey(e, file, gi)}
+                onclick={(e) => open(file, e.currentTarget)}
+              >
+                <img src={previewUrl(id, file)} alt="" loading="lazy" />
+              </button>
               <span class="n">{label(file)}</span>
               {#if !hasPublished}
                 <button
@@ -567,7 +595,7 @@
 {#if lightbox !== null && frames[lightbox]}
   {@const f = frames[lightbox]}
   <div class="modal" role="dialog" aria-modal="true" aria-label="Frame preview">
-    <div class="box">
+    <div class="box" tabindex="-1" use:takeFocus>
       <img class="big" src={f.src} style="background:{f.colour}" alt="" />
       <div class="bar3">
         <span><b>{f.label}</b> · <span class="muted">{f.detail}</span></span>
@@ -578,7 +606,7 @@
           <button class="btn" onclick={() => (lightbox = Math.min(frames.length - 1, lightbox + 1))}
             >Next &rarr;</button
           >
-          <button class="btn" onclick={() => (lightbox = null)}>Close <kbd>Esc</kbd></button>
+          <button class="btn" onclick={closeDialogs}>Close <kbd>Esc</kbd></button>
         </span>
       </div>
     </div>
@@ -590,7 +618,7 @@
   {@const b = side(compare.b)}
   {@const drop = compare.published ? compare.a : compare.b}
   <div class="modal" role="dialog" aria-modal="true" aria-label="Compare frames">
-    <div class="box">
+    <div class="box" tabindex="-1" use:takeFocus>
       <h2>These two frames look almost the same</h2>
       <div class="cmp">
         <figure>
@@ -603,12 +631,13 @@
         </figure>
       </div>
       <div class="bar3 end">
-        <button class="btn" onclick={() => (compare = null)}>Keep both</button>
+        <button class="btn" onclick={closeDialogs}>Keep both</button>
         <button
           class="btn danger"
           onclick={() => {
             remove(drop);
             compare = null;
+            opener = null;
           }}>Remove {label(drop)}</button
         >
       </div>
@@ -845,9 +874,23 @@
     background: #000;
     border: 2px solid transparent;
   }
-  .tile:focus-visible {
-    outline: none;
+  .tile:focus-within {
     border-color: var(--accent);
+  }
+  .pick {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: none;
+    display: block;
+    width: 100%;
+    cursor: zoom-in;
+  }
+  .pick:focus-visible {
+    outline: none;
+  }
+  .box:focus {
+    outline: none;
   }
   .tile.dragging {
     opacity: 0.35;
@@ -897,7 +940,7 @@
     bottom: 4px;
     right: 4px;
     background: var(--warn);
-    color: #111;
+    color: var(--on-warn);
     font-size: 0.66rem;
     font-weight: 600;
     border-radius: 5px;

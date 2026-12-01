@@ -18,7 +18,8 @@ const git = createGit({ cwd: root });
 const termsFile = path.join(root, LOCAL_DIR, 'hygiene-terms.txt');
 const localTerms = existsSync(termsFile) ? parseLocalTerms(readFileSync(termsFile, 'utf8')) : [];
 
-const files = await git.listFiles();
+// Tracked files deleted in the working tree (not committed yet) have nothing to check.
+const files = (await git.listFiles()).filter((f) => existsSync(path.join(root, f)));
 const ignored = new Map();
 for (const probe of [`${LOCAL_DIR}/probe`, 'data/probe', 'node_modules/probe']) {
   ignored.set(probe, await git.isIgnored(probe));

@@ -179,6 +179,28 @@ export function createDraftStore({ file, now = Date.now }) {
         return { removed: id };
       }),
 
+    /**
+     * Record that applied drafts went out in a release (they stay as history).
+     * @param {number[]} tmdbIds films of the release's ratings changes
+     * @param {string} releaseId
+     */
+    markReleased: (tmdbIds, releaseId) =>
+      serial(async () => {
+        const list = await load();
+        const t = now();
+        let n = 0;
+        for (const d of list) {
+          const ids = Array.isArray(d.tmdbId) ? d.tmdbId : [d.tmdbId];
+          if (d.status !== 'applied' || d.releasedAt || !ids.some((x) => tmdbIds.includes(x)))
+            continue;
+          d.releasedAt = t;
+          d.releaseId = releaseId;
+          n++;
+        }
+        if (n) await save(list);
+        return n;
+      }),
+
     /** Set the status of several drafts (used by apply and undo). */
     setStatus: (ids, status) =>
       serial(async () => {

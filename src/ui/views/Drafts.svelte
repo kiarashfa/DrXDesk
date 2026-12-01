@@ -10,6 +10,7 @@
   let view = $state(readView());
   let drafts = $state([]);
   let loaded = $state(false);
+  let loadError = $state('');
   let selected = $state(null);
   let last = $state(null);
   let showApplied = $state(false);
@@ -38,8 +39,9 @@
       drafts = d.drafts.sort((a, b2) => b2.updatedAt - a.updatedAt);
       last = b.last;
       if (!selected || !drafts.some((x) => x.id === selected)) selected = open[0]?.id ?? null;
+      loadError = '';
     } catch (e) {
-      say(e.message);
+      loadError = e.message;
     } finally {
       loaded = true;
     }
@@ -155,7 +157,11 @@
     </p>
   {/if}
 
-  {#if loaded && !open.length}
+  {#if loadError}
+    <EmptyState title="Drafts could not be loaded" text={loadError}>
+      <button class="btn" onclick={load}>Try again</button>
+    </EmptyState>
+  {:else if loaded && !open.length}
     <EmptyState
       title="No drafts waiting"
       text="Saved films wait here until you apply them to the ratings file."
@@ -269,7 +275,9 @@
     {#if showApplied}
       <ul class="applied">
         {#each applied as d (d.id)}<li>
-            {KIND[d.kind]}: {d.title} ({d.year}) · applied {date(d.appliedAt)}
+            {KIND[d.kind]}: {d.title} ({d.year}) · applied {date(d.appliedAt)}{d.releasedAt
+              ? ` · released ${date(d.releasedAt)}`
+              : ' · not released yet'}
           </li>{/each}
       </ul>
     {/if}
@@ -455,11 +463,15 @@
   }
   .grid10 {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
+    /* minmax(0, 1fr): columns may shrink below their label width on phones */
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 0.4rem;
     text-align: center;
   }
   .grid10 .h {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.68rem;
     color: var(--ink-muted);
   }

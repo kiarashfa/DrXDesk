@@ -20,7 +20,7 @@
 import { existsSync, promises as fsp } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { writeFileAtomic } from '../core/fsx.js';
+import { renameWithRetry, writeFileAtomic } from '../core/fsx.js';
 import { readManifestBySource, outPath } from './encode.js';
 import { FILES, THUMB_EDGE, fullName, pad, parseJsonl, sha1, thumbName } from './settings.js';
 
@@ -306,7 +306,7 @@ export async function publishFrames({
   for (const c of copies) {
     await fsp.copyFile(c.src, c.dst + '.part');
     await at('mid-copy');
-    await fsp.rename(c.dst + '.part', c.dst);
+    await renameWithRetry(c.dst + '.part', c.dst);
   }
   await at('after-copy');
   // 2. Ledger.
