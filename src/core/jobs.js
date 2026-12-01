@@ -179,20 +179,27 @@ export async function createJobRunner({
           }),
       };
       const done = (async () => {
+        // The final state is published only after the runner is free again, so a caller
+        // that sees "done" can start the next job at once.
+        let state;
+        let result;
+        let error;
         try {
-          const result = await fn(ctx);
-          job.state = signal.aborted ? 'cancelled' : 'done';
-          if (result !== undefined) job.result = result;
+          result = await fn(ctx);
+          state = signal.aborted ? 'cancelled' : 'done';
         } catch (e) {
-          job.state = signal.aborted ? 'cancelled' : 'failed';
-          job.error = redact(e?.message ?? String(e));
-          await log('err', job.error);
+          state = signal.aborted ? 'cancelled' : 'failed';
+          error = redact(e?.message ?? String(e));
+          await log('err', error);
         } finally {
           await Promise.allSettled(queue);
-          job.endedAt = now();
-          await save(job);
           await fsp.rm(lockFile, { force: true });
           current = null;
+          job.state = state ?? 'failed';
+          if (result !== undefined) job.result = result;
+          if (error !== undefined) job.error = error;
+          job.endedAt = now();
+          await save(job);
           emit(id, { type: 'state', job });
           emit(id, { type: 'end' });
         }

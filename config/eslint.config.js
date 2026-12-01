@@ -18,7 +18,8 @@ export default [
     },
   },
   {
-    files: ['src/ui/**'],
+    // The UI, and browser tests whose callbacks run inside the page.
+    files: ['src/ui/**', 'tests/ui/**'],
     languageOptions: { globals: { ...globals.browser } },
   },
 ];

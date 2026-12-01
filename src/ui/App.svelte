@@ -1,22 +1,25 @@
 <script>
   import TopBar from './components/TopBar.svelte';
   import SignIn from './components/SignIn.svelte';
+  import Toast from './components/Toast.svelte';
   import Home from './views/Home.svelte';
   import NewFilm from './views/NewFilm.svelte';
   import Drafts from './views/Drafts.svelte';
   import Release from './views/Release.svelte';
   import { getHealth } from './lib/api.js';
 
+  // Routes live in the hash: #/, #/new, #/new?draft=<id>, #/drafts, #/release.
   const ROUTES = ['new', 'drafts', 'release'];
-  const parse = (hash) => {
-    const r = hash.replace(/^#\/?/, '');
-    return ROUTES.includes(r) ? r : 'home';
-  };
+  function parse(hash) {
+    const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
+    return { route: ROUTES.includes(path) ? path : 'home', params: new URLSearchParams(query) };
+  }
 
-  let route = $state(parse(location.hash));
+  let loc = $state(parse(location.hash));
   let health = $state(null);
   let healthError = $state('');
   let signedOut = $state(false);
+  let visit = $state(0); // remounts a view when its link is followed again
 
   async function refresh() {
     try {
@@ -31,7 +34,8 @@
 
   $effect(() => {
     const onHash = () => {
-      route = parse(location.hash);
+      loc = parse(location.hash);
+      visit += 1;
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', onHash);
@@ -47,18 +51,21 @@
 {#if signedOut}
   <SignIn />
 {:else}
-  <TopBar {route} {health} {healthError} />
+  <TopBar route={loc.route} {health} {healthError} />
   <main>
-    {#if route === 'new'}
-      <NewFilm />
-    {:else if route === 'drafts'}
-      <Drafts />
-    {:else if route === 'release'}
-      <Release />
-    {:else}
-      <Home />
-    {/if}
+    {#key `${loc.route}:${loc.route === 'new' ? (loc.params.get('draft') ?? '') : visit}`}
+      {#if loc.route === 'new'}
+        <NewFilm params={loc.params} />
+      {:else if loc.route === 'drafts'}
+        <Drafts />
+      {:else if loc.route === 'release'}
+        <Release />
+      {:else}
+        <Home />
+      {/if}
+    {/key}
   </main>
+  <Toast />
 {/if}
 
 <style>

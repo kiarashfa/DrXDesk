@@ -36,6 +36,8 @@ const text = (res, status, body, headers = {}) => {
  * @param {() => Promise<object>} deps.health
  * @param {(s: string) => string} [deps.redact]
  * @param {typeof UPLOAD_LIMITS} [deps.uploadLimits]
+ * @param {((req: any, res: any, parts: string[], url: URL) => Promise<boolean>)[]} [deps.routes]
+ *   more API routes, tried in order after the built-in ones
  */
 export function createHandler({
   guard,
@@ -46,6 +48,7 @@ export function createHandler({
   health,
   redact = (s) => s,
   uploadLimits = UPLOAD_LIMITS,
+  routes = [],
 }) {
   async function api(req, res, url, host) {
     if (!guard.authed(req)) throw new HttpError(401, 'Open DrXDesk from its launcher');
@@ -97,6 +100,7 @@ export function createHandler({
       return sendJson(res, saved.duplicate ? 200 : 201, saved);
     }
     void sub;
+    for (const route of routes) if (await route(req, res, parts, url)) return;
     throw new HttpError(404, 'Not found');
   }
 

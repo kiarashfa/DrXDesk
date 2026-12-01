@@ -10,6 +10,10 @@ import { createActions } from './actions.js';
 import { createJobRunner } from '../core/jobs.js';
 import { createGit, WRITE_ENV } from '../core/git.js';
 import { checkRepos, DESK_ROOT } from '../core/config.js';
+import { createDraftStore } from '../core/drafts.js';
+import { createSearch } from '../core/tmdb-search.js';
+import { createCatalog, createStillsIndex } from '../core/rates.js';
+import { createRatingsApi } from './ratings-api.js';
 
 export const BIND = '127.0.0.1';
 
@@ -80,6 +84,7 @@ export function createHealth({ config, keys, runner }) {
  * @param {number} [opts.port] first port to try (0 = any free port, for tests)
  * @param {object} [opts.actions] action registry (tests pass their own)
  * @param {() => Promise<object>} [opts.health]
+ * @param {typeof fetch} [opts.fetchImpl] for TMDB search (tests pass a fake)
  */
 export async function startServer({
   config,
@@ -89,10 +94,20 @@ export async function startServer({
   actions,
   health,
   uploadLimits,
+  fetchImpl,
 }) {
   const runner = await createJobRunner({
     dir: path.join(config.dataDir, 'jobs'),
     redact: keys.redact,
+  });
+  const store = createDraftStore({ file: path.join(config.dataDir, 'drafts.json') });
+  const stills = createStillsIndex(config.mediaRepo);
+  const ratingsApi = createRatingsApi({
+    config,
+    store,
+    search: createSearch({ keys, ...(fetchImpl ? { fetchImpl } : {}) }),
+    catalog: createCatalog(config.ratesRepo),
+    stills,
   });
   let handler = null;
   const server = http.createServer((req, res) => handler(req, res));
@@ -103,7 +118,8 @@ export async function startServer({
   handler = createHandler({
     guard,
     runner,
-    actions: actions ?? createActions(config),
+    actions: actions ?? createActions(config, { store, stills }),
+    routes: [ratingsApi],
     distDir,
     uploadsDir: path.join(config.dataDir, 'uploads'),
     health: health ?? createHealth({ config, keys, runner }),

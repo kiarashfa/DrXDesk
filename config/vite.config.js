@@ -1,18 +1,38 @@
 // Build and test configuration. The UI lives in src/ui and builds to dist/, which the
 // local server serves; tests run from the repository root.
+//
+// "$rates" points at the ratings repo's shared modules (criteria, totals, score
+// formatting, slugs), so the browser uses exactly the site's code instead of a copy.
 
 import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+function ratesRepo() {
+  const local = path.join(repo, 'data', 'config.local.json');
+  let rel = '../DrXRates';
+  if (existsSync(local)) {
+    try {
+      rel = JSON.parse(readFileSync(local, 'utf8')).ratesRepo ?? rel;
+    } catch {
+      // a broken local config is reported by the app itself
+    }
+  }
+  return path.resolve(repo, rel);
+}
+const ratesShared = path.join(ratesRepo(), 'shared');
+
 export default defineConfig({
   root: path.join(repo, 'src/ui'),
   base: './',
   // All Svelte options live here; there is no separate svelte.config.js.
   plugins: [svelte({ configFile: false })],
+  resolve: { alias: { $rates: ratesShared } },
+  server: { fs: { allow: [repo, ratesShared] } },
   build: {
     outDir: path.join(repo, 'dist'),
     emptyOutDir: true,
