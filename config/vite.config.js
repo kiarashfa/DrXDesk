@@ -16,6 +16,8 @@ export default defineConfig({
   build: {
     outDir: path.join(repo, 'dist'),
     emptyOutDir: true,
+    // Every asset stays a file: the server's Content Security Policy allows no data: fonts.
+    assetsInlineLimit: 0,
   },
   test: {
     root: repo,

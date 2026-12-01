@@ -1,0 +1,71 @@
+/* Theme tokens shared with the site (DrXRates src/styles/global.css): light, dark and
+   matrix. Content is blue and form is red in every theme. */
+:root {
+  --font-display: 'EB Garamond Variable', Georgia, serif;
+  --font-ui: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  --font-numeral: var(--font-display);
+  --radius: 6px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --glow: none;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4efe4;
+  --bg-panel: #fdfaf1;
+  --bg-raised: #ffffff;
+  --ink: #221e19;
+  --ink-muted: #6d6557;
+  --ink-faint: #9b9284;
+  --border: #d9d0bc;
+  --border-strong: #b8ac91;
+  --accent: #8a6d3b;
+  --content-c: #2d64a4;
+  --content-bg: #e3ecf6;
+  --form-c: #b13a31;
+  --form-bg: #f7e6e3;
+  --ok: #3b7a46;
+  --warn: #a0661c;
+  --bad: #b13a31;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f0e0c;
+  --bg-panel: #181613;
+  --bg-raised: #201d19;
+  --ink: #eae4d8;
+  --ink-muted: #a49b8d;
+  --ink-faint: #6f685d;
+  --border: #2e2a24;
+  --border-strong: #4a4238;
+  --accent: #c9a86a;
+  --content-c: #6aa5e8;
+  --content-bg: #16283d;
+  --form-c: #e0685e;
+  --form-bg: #3a1a17;
+  --ok: #7bbf7f;
+  --warn: #d9a44f;
+  --bad: #e0685e;
+}
+:root[data-theme='matrix'] {
+  color-scheme: dark;
+  --bg: #020906;
+  --bg-panel: #05130c;
+  --bg-raised: #0a2012;
+  --ink: #c8f2d8;
+  --ink-muted: #6fad8b;
+  --ink-faint: #3f7557;
+  --border: #123c26;
+  --border-strong: #1e6040;
+  --accent: #3aff8f;
+  --content-c: #35b5ff;
+  --content-bg: #06253c;
+  --form-c: #ff4d55;
+  --form-bg: #33070d;
+  --ok: #3aff8f;
+  --warn: #ffd24a;
+  --bad: #ff4d55;
+  --font-display: var(--font-mono);
+  --font-numeral: var(--font-mono);
+  --glow: 0 0 14px;
+}

@@ -34,6 +34,24 @@ export function killTree(child) {
 }
 
 /**
+ * Split a stream into lines and call `fn` for each complete line (CR LF or LF).
+ * @param {import('node:stream').Readable} stream
+ * @param {(line: string) => void} fn
+ */
+function eachLine(stream, fn) {
+  let rest = '';
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk) => {
+    const parts = (rest + chunk).split(/\r?\n/);
+    rest = parts.pop();
+    for (const p of parts) fn(p);
+  });
+  stream.on('end', () => {
+    if (rest) fn(rest);
+  });
+}
+
+/**
  * Run a command to completion.
  * @param {string} cmd executable (resolved through PATH, no shell)
  * @param {string[]} args
@@ -43,12 +61,32 @@ export function killTree(child) {
  * @param {number} [opts.timeoutMs] default 60 s
  * @param {string} [opts.input] written to stdin, which is then closed
  * @param {number} [opts.maxOutput] bytes kept per stream, default 16 MB
- * @returns {Promise<{ code: number|null, stdout: string, stderr: string, timedOut: boolean }>}
+ * @param {AbortSignal} [opts.signal] aborting kills the whole process tree
+ * @param {(stream: 'out'|'err', line: string) => void} [opts.onLine] called per output line
+ * @returns {Promise<{ code: number|null, stdout: string, stderr: string, timedOut: boolean,
+ *   cancelled: boolean }>}
  */
 export function run(cmd, args, opts = {}) {
-  const { cwd, env = process.env, timeoutMs = 60_000, input, maxOutput = 16 * 1024 * 1024 } = opts;
+  const {
+    cwd,
+    env = process.env,
+    timeoutMs = 60_000,
+    input,
+    maxOutput = 16 * 1024 * 1024,
+    signal,
+    onLine,
+  } = opts;
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) {
     return Promise.reject(new TypeError('args must be an array of strings'));
+  }
+  if (signal?.aborted) {
+    return Promise.resolve({
+      code: null,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      cancelled: true,
+    });
   }
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
@@ -61,32 +99,51 @@ export function run(cmd, args, opts = {}) {
     });
     const out = [];
     const err = [];
-    let outBytes = 0;
-    let errBytes = 0;
     let timedOut = false;
-    child.stdout.on('data', (d) => {
-      if (outBytes < maxOutput) out.push(d);
-      outBytes += d.length;
-    });
-    child.stderr.on('data', (d) => {
-      if (errBytes < maxOutput) err.push(d);
-      errBytes += d.length;
-    });
+    let cancelled = false;
+    const keep = (list, size) => (d) => {
+      const b = Buffer.from(d);
+      if (size.n < maxOutput) list.push(b);
+      size.n += b.length;
+    };
+    const outSize = { n: 0 };
+    const errSize = { n: 0 };
+    if (onLine) {
+      eachLine(child.stdout, (l) => {
+        keep(out, outSize)(l + '\n');
+        onLine('out', l);
+      });
+      eachLine(child.stderr, (l) => {
+        keep(err, errSize)(l + '\n');
+        onLine('err', l);
+      });
+    } else {
+      child.stdout.on('data', keep(out, outSize));
+      child.stderr.on('data', keep(err, errSize));
+    }
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child);
     }, timeoutMs);
+    const onAbort = () => {
+      cancelled = true;
+      killTree(child);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     child.on('error', (e) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       reject(e);
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       resolve({
         code,
         stdout: Buffer.concat(out).toString('utf8'),
         stderr: Buffer.concat(err).toString('utf8'),
         timedOut,
+        cancelled,
       });
     });
     child.stdin.on('error', () => {});
