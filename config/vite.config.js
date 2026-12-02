@@ -43,6 +43,16 @@ export default defineConfig(({ mode }) => ({
     assetsInlineLimit: 0,
     // The demo carries its data snapshot in one chunk.
     chunkSizeWarningLimit: mode === 'demo' ? 1000 : 500,
+    // The demo also builds its 404 page (GitHub Pages serves dist-demo/404.html for a miss).
+    rollupOptions:
+      mode === 'demo'
+        ? {
+            input: {
+              main: path.join(repo, 'src/ui/index.html'),
+              404: path.join(repo, 'src/ui/404.html'),
+            },
+          }
+        : undefined,
   },
   test: {
     root: repo,
