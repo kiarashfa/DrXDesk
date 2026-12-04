@@ -44,7 +44,7 @@
 <svelte:window onclick={onWindowClick} onkeydown={onKey} />
 
 <header class="top">
-  <a class="brand" href="#/" aria-label="Home">Dr. <em>X</em> Desk</a>
+  <a class="brand" href="#/" aria-label="Dr. X Desk, home">Dr. <em>X</em> Desk</a>
   <nav aria-label="Sections">
     {#each LINKS as [key, label] (key)}
       <a href="#/{key}" aria-current={route === key ? 'page' : undefined}>{label}</a>

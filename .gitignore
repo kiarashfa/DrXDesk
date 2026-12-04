@@ -12,3 +12,5 @@ data/
 
 # Logs
 *.log
+tests/e2e/.results/
+tests/e2e/.report/
