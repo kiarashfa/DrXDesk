@@ -41,12 +41,16 @@ jobs:
       - run: npm ci
         working-directory: DrXDesk
 
+      - run: npm run check
+        working-directory: DrXDesk
+
       - name: Build the demo
         run: npm run build:demo
         working-directory: DrXDesk
 
       - name: Browser tests
         run: npm run test:e2e
+        working-directory: DrXDesk
 
       - uses: actions/upload-artifact@v7
         if: failure()
