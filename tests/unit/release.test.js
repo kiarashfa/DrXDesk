@@ -11,10 +11,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { DEFAULTS, DESK_ROOT } from '../src/core/config.js';
-import { createGit } from '../src/core/git.js';
-import { run as runProc } from '../src/core/proc.js';
-import { createFrames } from '../src/core/frames.js';
+import { DEFAULTS, DESK_ROOT } from '../../src/core/config.js';
+import { createGit } from '../../src/core/git.js';
+import { run as runProc } from '../../src/core/proc.js';
+import { createFrames } from '../../src/core/frames.js';
 import {
   createRelease,
   createReleaseStore,
@@ -23,12 +23,12 @@ import {
   messageOf,
   OVERRIDE_PHRASE,
   RATES_FILES,
-} from '../src/core/release.js';
-import { encodeSources } from '../src/pipeline/encode.js';
-import { publishFrames } from '../src/pipeline/publish.js';
-import { sha1, sourceKey } from '../src/pipeline/settings.js';
-import { createFakeGit } from '../src/core/fake-git.js';
-import { createDraftStore } from '../src/core/drafts.js';
+} from '../../src/core/release.js';
+import { encodeSources } from '../../src/pipeline/encode.js';
+import { publishFrames } from '../../src/pipeline/publish.js';
+import { sha1, sourceKey } from '../../src/pipeline/settings.js';
+import { createFakeGit } from '../../src/core/fake-git.js';
+import { createDraftStore } from '../../src/core/drafts.js';
 
 const realRates = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const present = existsSync(path.join(realRates, 'shared', 'ratings.mjs'));

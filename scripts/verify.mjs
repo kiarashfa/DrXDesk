@@ -41,7 +41,7 @@ const GROUPS = [
   ['8.10, 7', 'Text checks, core, jobs, Windows', ['hygiene', 'core', 'jobs', 'windows']],
 ];
 const listed = new Set(GROUPS.flatMap((g) => g[2]));
-const others = readdirSync(path.join(DESK_ROOT, 'tests'))
+const others = readdirSync(path.join(DESK_ROOT, 'tests', 'unit'))
   .filter((f) => f.endsWith('.test.js'))
   .map((f) => f.replace(/\.test\.js$/, ''))
   .filter((f) => !listed.has(f));
@@ -62,7 +62,7 @@ const steps = [
   ...GROUPS.map(([gate, label, files]) => [
     gate,
     label,
-    vitest(files.map((f) => `tests/${f}.test.js`)),
+    vitest(files.map((f) => `tests/unit/${f}.test.js`)),
   ]),
 ];
 steps.push([
@@ -80,7 +80,7 @@ if (!quick) {
   steps.push([
     '8.9',
     'Browser tests (scoring, frames, release, accessibility, demo)',
-    [PLAYWRIGHT, 'test', '--config', 'config/playwright.config.js'],
+    [PLAYWRIGHT, 'test', '--config', 'tests/e2e/playwright.config.ts'],
   ]);
 }
 

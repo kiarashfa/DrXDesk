@@ -46,8 +46,12 @@ const LOCAL_DIR_RE = new RegExp(LOCAL_DIR.replace('.', '\\.'), 'gi');
  * Files allowed to name the local-only folder: the ignore file, and the one module that
  * defines it plus its test. These two code files also hold the wording patterns above.
  */
-const MAY_NAME_LOCAL_DIR = new Set(['.gitignore', 'src/core/hygiene.js', 'tests/hygiene.test.js']);
-const WORDING_EXEMPT = new Set(['src/core/hygiene.js', 'tests/hygiene.test.js']);
+const MAY_NAME_LOCAL_DIR = new Set([
+  '.gitignore',
+  'src/core/hygiene.js',
+  'tests/unit/hygiene.test.js',
+]);
+const WORDING_EXEMPT = new Set(['src/core/hygiene.js', 'tests/unit/hygiene.test.js']);
 
 /**
  * Legal text kept word for word identical across the project's repositories. It may

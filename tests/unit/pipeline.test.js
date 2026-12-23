@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, promises as fsp, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { DESK_ROOT } from '../src/core/config.js';
+import { DESK_ROOT } from '../../src/core/config.js';
 import {
   EncodeError,
   dropDamaged,
@@ -16,8 +16,8 @@ import {
   readManifest,
   requestStop,
   verifyEncoded,
-} from '../src/pipeline/encode.js';
-import { dhash, ham, NEAR, nearPairs, toHex } from '../src/pipeline/dhash.js';
+} from '../../src/pipeline/encode.js';
+import { dhash, ham, NEAR, nearPairs, toHex } from '../../src/pipeline/dhash.js';
 import {
   GroupsError,
   cleanTitle,
@@ -25,15 +25,15 @@ import {
   frameOrder,
   reconcileGroups,
   validateGroups,
-} from '../src/pipeline/groups.js';
+} from '../../src/pipeline/groups.js';
 import {
   PublishError,
   planFilm,
   publishFrames,
   readLedger,
   updateLandingCounts,
-} from '../src/pipeline/publish.js';
-import { FILES, SETTINGS, parseJsonl, sha1, sourceKey } from '../src/pipeline/settings.js';
+} from '../../src/pipeline/publish.js';
+import { FILES, SETTINGS, parseJsonl, sha1, sourceKey } from '../../src/pipeline/settings.js';
 
 let tmp;
 beforeEach(() => {

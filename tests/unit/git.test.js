@@ -7,8 +7,8 @@ import {
   parseNumstat,
   GitWriteRefused,
   WRITE_ENV,
-} from '../src/core/git.js';
-import { LOCAL_DIR } from '../src/core/hygiene.js';
+} from '../../src/core/git.js';
+import { LOCAL_DIR } from '../../src/core/hygiene.js';
 
 const OPEN = { [WRITE_ENV]: '1' };
 const DASH = String.fromCodePoint(0x2014);

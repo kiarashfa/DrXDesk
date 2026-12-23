@@ -18,15 +18,17 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULTS, DESK_ROOT } from '../src/core/config.js';
-import { createKeys } from '../src/core/keys.js';
-import { startServer } from '../src/server/start.js';
-import { createSearch, SearchError } from '../src/core/tmdb-search.js';
+import { DEFAULTS, DESK_ROOT } from '../../src/core/config.js';
+import { createKeys } from '../../src/core/keys.js';
+import { startServer } from '../../src/server/start.js';
+import { createSearch, SearchError } from '../../src/core/tmdb-search.js';
 
 const realRepo = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const present =
   existsSync(path.join(realRepo, 'shared', 'ratings.mjs')) &&
   existsSync(path.join(realRepo, 'data', 'ratings.json'));
+// The film cache is too large for git, so only a computer that has built the ratings site has it.
+const cached = existsSync(path.join(realRepo, 'data', 'cache', 'tmdb'));
 const KEY = 'test-tmdb-token-abcdef123456';
 
 let tmp, repo, desk, port, cookie, tmdbCalls;
@@ -400,25 +402,28 @@ describe.skipIf(!present)('ratings repo desk tools (real, offline, read-only)', 
     return { code: r.status, json: JSON.parse(r.stdout.trim().split('\n').pop()) };
   };
 
-  it('lookup answers a cached film with no network calls and the site slug', async () => {
-    const { movieSlug } = await import(
-      pathToFileURL(path.join(realRepo, 'shared', 'slug.mjs')).href
-    );
-    const r = tool('lookup', ['--tmdb', '603', '--offline']);
-    expect(r.code).toBe(0);
-    expect(r.json).toMatchObject({
-      tmdbId: 603,
-      title: 'The Matrix',
-      year: 1999,
-      imdbId: 'tt0133093',
-      network: { tmdb: 0, omdb: 0 },
-    });
-    expect(r.json.slug).toBe(movieSlug('The Matrix', 1999, 603));
-    expect(r.json.omdb.status).toMatch(/^(cached|nokey)$/);
-    expect(Object.keys(r.json)).toEqual(
-      expect.arrayContaining(['poster', 'runtime', 'genres', 'directors', 'cast', 'tmdbRating']),
-    );
-  });
+  it.skipIf(!cached)(
+    'lookup answers a cached film with no network calls and the site slug',
+    async () => {
+      const { movieSlug } = await import(
+        pathToFileURL(path.join(realRepo, 'shared', 'slug.mjs')).href
+      );
+      const r = tool('lookup', ['--tmdb', '603', '--offline']);
+      expect(r.code).toBe(0);
+      expect(r.json).toMatchObject({
+        tmdbId: 603,
+        title: 'The Matrix',
+        year: 1999,
+        imdbId: 'tt0133093',
+        network: { tmdb: 0, omdb: 0 },
+      });
+      expect(r.json.slug).toBe(movieSlug('The Matrix', 1999, 603));
+      expect(r.json.omdb.status).toMatch(/^(cached|nokey)$/);
+      expect(Object.keys(r.json)).toEqual(
+        expect.arrayContaining(['poster', 'runtime', 'genres', 'directors', 'cast', 'tmdbRating']),
+      );
+    },
+  );
 
   it('lookup refuses bad input with a JSON error and exit 1', () => {
     for (const args of [['--tmdb', 'abc'], ['--tmdb', '0'], []]) {

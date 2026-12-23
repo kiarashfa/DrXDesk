@@ -16,11 +16,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { startServer } from '../src/server/start.js';
-import { createKeys } from '../src/core/keys.js';
-import { HttpError } from '../src/server/http.js';
-import { checkName, sniff } from '../src/server/uploads.js';
-import { resolveStatic } from '../src/server/static.js';
+import { startServer } from '../../src/server/start.js';
+import { createKeys } from '../../src/core/keys.js';
+import { HttpError } from '../../src/server/http.js';
+import { checkName, sniff } from '../../src/server/uploads.js';
+import { resolveStatic } from '../../src/server/static.js';
 
 const SECRET = 'tmdb-secret-token-ABCDEF123456';
 // A valid 1x1 PNG.

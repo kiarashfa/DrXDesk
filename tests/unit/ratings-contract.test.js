@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DESK_ROOT, DEFAULTS } from '../src/core/config.js';
+import { DESK_ROOT, DEFAULTS } from '../../src/core/config.js';
 
 const ratesRepo = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const modulePath = path.join(ratesRepo, 'shared', 'ratings.mjs');

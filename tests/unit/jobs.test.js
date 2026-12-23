@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createJobRunner, BusyError, pidAlive } from '../src/core/jobs.js';
-import { listenFrom } from '../src/server/start.js';
+import { createJobRunner, BusyError, pidAlive } from '../../src/core/jobs.js';
+import { listenFrom } from '../../src/server/start.js';
 
 let dir;
 beforeEach(() => {

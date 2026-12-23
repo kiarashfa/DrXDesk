@@ -6,7 +6,7 @@ import {
   parseLocalTerms,
   isLocalPath,
   isBinary,
-} from '../src/core/hygiene.js';
+} from '../../src/core/hygiene.js';
 
 const DASH = String.fromCodePoint(0x2014);
 const rules = (text, opts) => checkText(text, opts).map((p) => p.rule);

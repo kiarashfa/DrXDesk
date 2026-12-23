@@ -9,12 +9,12 @@ import { mkdtempSync, promises as fsp, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { DESK_ROOT } from '../src/core/config.js';
-import { createGit } from '../src/core/git.js';
-import { renameWithRetry } from '../src/core/fsx.js';
-import { messageOf } from '../src/core/release.js';
-import { publishFrames } from '../src/pipeline/publish.js';
-import { sha1 } from '../src/pipeline/settings.js';
+import { DESK_ROOT } from '../../src/core/config.js';
+import { createGit } from '../../src/core/git.js';
+import { renameWithRetry } from '../../src/core/fsx.js';
+import { messageOf } from '../../src/core/release.js';
+import { publishFrames } from '../../src/pipeline/publish.js';
+import { sha1 } from '../../src/pipeline/settings.js';
 
 let tmp;
 afterEach(() => tmp && rmSync(tmp, { recursive: true, force: true }));

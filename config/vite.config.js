@@ -56,8 +56,8 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     root: repo,
-    include: ['tests/**/*.test.js'],
-    setupFiles: [path.join(repo, 'tests/setup.js')],
+    include: ['tests/unit/**/*.test.js'],
+    setupFiles: [path.join(repo, 'tests/unit/setup.js')],
     testTimeout: 20_000,
   },
 }));

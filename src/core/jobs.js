@@ -122,9 +122,9 @@ export async function createJobRunner({
     }
   }
 
-  async function appendLog(job, stream, text) {
+  async function appendLog(job, stream, text, t) {
     const line = redact(String(text)).slice(0, MAX_LINE);
-    const entry = { t: now(), s: stream, line };
+    const entry = { t, s: stream, line };
     await fsp.appendFile(file(job.id, 'log'), JSON.stringify(entry) + '\n');
     emit(job.id, { type: 'log', ...entry });
   }
@@ -161,8 +161,12 @@ export async function createJobRunner({
       emit(id, { type: 'state', job });
       const { signal } = current.controller;
       const queue = [];
+      // One write at a time: appends that overlap can land in the wrong order.
+      let last = Promise.resolve();
       const log = (stream, text) => {
-        const p = appendLog(job, stream, text);
+        const t = now();
+        const p = last.then(() => appendLog(job, stream, text, t));
+        last = p.catch(() => {});
         queue.push(p);
         return p;
       };

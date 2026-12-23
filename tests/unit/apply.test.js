@@ -19,8 +19,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULTS, DESK_ROOT } from '../src/core/config.js';
-import { createDraftStore } from '../src/core/drafts.js';
+import { DEFAULTS, DESK_ROOT } from '../../src/core/config.js';
+import { createDraftStore } from '../../src/core/drafts.js';
 import {
   ApplyError,
   MAX_BACKUPS,
@@ -29,8 +29,8 @@ import {
   planApply,
   previewApply,
   undoLastApply,
-} from '../src/core/apply.js';
-import { readRatings, sharedModules } from '../src/core/rates.js';
+} from '../../src/core/apply.js';
+import { readRatings, sharedModules } from '../../src/core/rates.js';
 
 const realRepo = path.resolve(DESK_ROOT, DEFAULTS.ratesRepo);
 const present =

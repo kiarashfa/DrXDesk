@@ -11,10 +11,10 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
-import { run } from '../src/core/proc.js';
-import { writeFileAtomic, renameWithRetry } from '../src/core/fsx.js';
-import { loadConfig, checkRepos, ConfigError, DEFAULTS } from '../src/core/config.js';
-import { loadKeys, createKeys, KEY_NAMES } from '../src/core/keys.js';
+import { run } from '../../src/core/proc.js';
+import { writeFileAtomic, renameWithRetry } from '../../src/core/fsx.js';
+import { loadConfig, checkRepos, ConfigError, DEFAULTS } from '../../src/core/config.js';
+import { loadKeys, createKeys, KEY_NAMES } from '../../src/core/keys.js';
 
 let tmp;
 beforeEach(() => {

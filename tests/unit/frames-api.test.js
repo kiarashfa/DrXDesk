@@ -9,11 +9,11 @@ import { existsSync, mkdirSync, mkdtempSync, promises as fsp, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { createKeys } from '../src/core/keys.js';
-import { startServer } from '../src/server/start.js';
-import { encodeSources } from '../src/pipeline/encode.js';
-import { publishFrames } from '../src/pipeline/publish.js';
-import { sha1, sourceKey } from '../src/pipeline/settings.js';
+import { createKeys } from '../../src/core/keys.js';
+import { startServer } from '../../src/server/start.js';
+import { encodeSources } from '../../src/pipeline/encode.js';
+import { publishFrames } from '../../src/pipeline/publish.js';
+import { sha1, sourceKey } from '../../src/pipeline/settings.js';
 
 let tmp, media, desk, port, cookie;
 
