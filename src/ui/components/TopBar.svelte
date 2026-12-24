@@ -44,7 +44,10 @@
 <svelte:window onclick={onWindowClick} onkeydown={onKey} />
 
 <header class="top">
-  <a class="brand" href="#/" aria-label="Dr. X Desk, home">Dr. <em>X</em> Desk</a>
+  <a class="brand" href="#/" aria-label="DrX Desk, home">
+    <img src="./favicon.svg" alt="" width="28" height="28" />
+    <span>Dr<em>X</em> Desk</span>
+  </a>
   <nav aria-label="Sections">
     {#each LINKS as [key, label] (key)}
       <a href="#/{key}" aria-current={route === key ? 'page' : undefined}>{label}</a>
@@ -85,8 +88,14 @@
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
   }
+  /* The logo stands on the line of the letters. */
   .brand {
-    font: 600 1.3rem var(--font-display);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    font: 500 25px/1 var(--font-display);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
     text-decoration: none;
     border-radius: 6px;
     padding: 0.1rem 0.2rem;
@@ -170,6 +179,13 @@
     .top {
       flex-wrap: wrap;
       padding: 0.6rem 1rem;
+    }
+    .brand {
+      font-size: 1.3rem;
+    }
+    /* On a phone the logo would push the theme switch to a second row. */
+    .brand img {
+      display: none;
     }
     nav {
       order: 3;

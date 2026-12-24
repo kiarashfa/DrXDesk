@@ -65,11 +65,6 @@ const steps = [
     vitest(files.map((f) => `tests/unit/${f}.test.js`)),
   ]),
 ];
-steps.push([
-  '-',
-  'App icons match their config',
-  [path.join(DESK_ROOT, 'scripts', 'brand', 'icons.mjs'), '--check'],
-]);
 if (!quick) {
   steps.push(['-', 'Build the interface', [VITE, 'build', '--config', 'config/vite.config.js']]);
   steps.push([

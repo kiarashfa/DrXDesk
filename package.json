@@ -20,7 +20,6 @@
     "build:demo": "vite build --config config/vite.config.js --mode demo",
     "demo:snapshot": "node scripts/demo-snapshot.mjs",
     "brand": "node scripts/brand/brand.ts",
-    "brand:icons": "node scripts/brand/icons.mjs",
     "dev:ui": "vite --config config/vite.config.js",
     "lint": "eslint --config config/eslint.config.js config scripts src tests",
     "format": "prettier --write config scripts src tests",

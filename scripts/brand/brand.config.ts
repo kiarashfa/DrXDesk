@@ -8,7 +8,7 @@ import type { BrandConfig } from './brand.ts';
 export default {
   name: 'DrXDesk',
   // The wordmark as HTML. The families are the ones listed in `fonts`; an accent letter is a coloured span.
-  wordmark: `<span style="font-family:Garamond;font-weight:600">Dr. <span style="color:#c9a45c">X</span> Desk</span>`,
+  wordmark: `<span style="font-family:Garamond;font-weight:600">Dr<span style="color:#c9a45c">X</span> Desk</span>`,
   wordmarkSize: 130,
   // One short creative line, specific to this project.
   line: 'The desk behind Dr. X Rates.',

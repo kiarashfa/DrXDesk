@@ -11,7 +11,11 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .nf-brand {
-  font: 600 1.3rem var(--font-display);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font: 500 25px/1 var(--font-display);
+  letter-spacing: 0.01em;
   white-space: nowrap;
   text-decoration: none;
   border-radius: 6px;
@@ -126,6 +130,9 @@ body {
   }
   .nf-brand {
     font-size: 1.1rem;
+  }
+  .nf-brand img {
+    display: none;
   }
   .nf-top nav a {
     padding: 0.35rem 0.5rem;
